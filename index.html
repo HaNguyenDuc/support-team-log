@@ -46,7 +46,7 @@
       padding: 36px 32px;
       border-radius: 12px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.06);
-      max-width: 420px;
+      max-width: 440px;
       width: 100%;
       text-align: center;
       border: 1px solid var(--border);
@@ -612,7 +612,7 @@
   <div id="unauthorizedScreen" class="center-screen hidden">
     <div class="auth-card">
       <h1>Tài khoản chưa được cấp quyền</h1>
-      <p id="unauthEmailText">Email của bạn chưa nằm trong danh sách thành viên nội bộ. Vui lòng gửi email này cho Admin team để mở quyền truy cập.</p>
+      <p id="unauthEmailText">Email của bạn chưa nằm trong danh sách thành viên nội bộ.<br>Vui lòng liên hệ Admin để cấp quyền truy cập hoặc liên hệ qua mail <b>support@teko.vn</b>.</p>
       <button onclick="logout()" class="btn btn-outline">Đăng xuất / Đổi tài khoản</button>
     </div>
   </div>
@@ -632,7 +632,7 @@
           <span id="userEmailDisplay">...</span>
           <span id="userRoleDisplay" class="role-tag">VIEWER</span>
         </div>
-        <button class="btn btn-dark-outline btn-sm" onclick="logout()">Thoát</button>
+        <button class="btn btn-dark-outline btn-sm" onclick="logout()">Đăng xuất</button>
       </div>
     </header>
 
@@ -964,7 +964,7 @@
     let parsedImportRows = [];
     let quickTimer = null;
     let logTimer = null;
-    let currentEditImages = []; // Mảng chứa các ảnh (Base64 nén nhẹ) của case đang thêm/sửa
+    let currentEditImages = [];
 
     const emailToKey = (email) => email.toLowerCase().trim().replace(/\./g, ",");
 
@@ -986,7 +986,19 @@
     document.getElementById("btnGoogleLogin").onclick = () => {
       signInWithPopup(auth, provider).catch(err => alert("Lỗi đăng nhập: " + err.message));
     };
-    window.logout = () => signOut(auth);
+
+    // Đăng xuất và đưa ngay về trang đăng nhập
+    window.logout = async () => {
+      try {
+        await signOut(auth);
+      } finally {
+        currentUser = null;
+        currentRole = null;
+        document.getElementById("appScreen").classList.add("hidden");
+        document.getElementById("unauthorizedScreen").classList.add("hidden");
+        document.getElementById("loginScreen").classList.remove("hidden");
+      }
+    };
 
     function sanitizeUrl(rawUrl) {
       let s = String(rawUrl || "").trim();
@@ -1005,7 +1017,6 @@
       return s.replace(/[),.;]+$/, "");
     }
 
-    // HÀM NÉN HÌNH ẢNH TỰ ĐỘNG TRÊN TRÌNH DUYỆT (GIỮ RÕ CHỮ, NHẸ ~100KB/ẢNH)
     function compressImageFile(file, maxWidth = 1280, quality = 0.8) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1053,7 +1064,6 @@
       showToast(`✅ Đã thêm ${files.length} ảnh vào case!`);
     };
 
-    // Hỗ trợ dán ảnh trực tiếp bằng Ctrl + V khi đang mở modal Thêm/Sửa
     document.addEventListener("paste", async (e) => {
       const editModal = document.getElementById("editModal");
       if (!editModal.classList.contains("open")) return;
@@ -1122,7 +1132,7 @@
             document.getElementById("appScreen").classList.add("hidden");
             document.getElementById("unauthorizedScreen").classList.remove("hidden");
             document.getElementById("unauthEmailText").innerHTML =
-              `Email <b>${user.email}</b> chưa nằm trong danh sách thành viên nội bộ.<br>Vui lòng gửi email này cho Admin team để mở quyền truy cập.`;
+              `Email <b>${user.email}</b> chưa nằm trong danh sách thành viên nội bộ.<br>Vui lòng liên hệ Admin để cấp quyền truy cập hoặc liên hệ qua mail <b>support@teko.vn</b>.`;
             return;
           }
           currentRole = data[userKey].role || "viewer";
