@@ -645,6 +645,7 @@
             <button id="tabBtnLog" class="mode-tab" onclick="switchMainTab('log')">📋 Xem Nhật ký toàn bộ (<span id="totalBadgeCount">0</span>)</button>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btnDeduplicate" class="btn btn-danger btn-sm hidden" onclick="deduplicateDatabase()">🧹 Lọc dòng trùng & mẫu trống</button>
             <button id="btnBatchNormalize" class="btn btn-warning btn-sm hidden" onclick="batchNormalizeExistingData()">✨ Chuẩn hóa tách 9 mục hàng loạt</button>
             <button id="btnAddNewTop" class="btn btn-primary btn-sm hidden" onclick="openEditModal()">+ Thêm Case mới</button>
           </div>
@@ -684,8 +685,8 @@
             <option value="">-- Tất cả Tên nhân viên --</option>
           </select>
           <select id="logStatusFilter" class="input-box" onchange="resetLogPageAndRender()">
-            <option value="active">Rule đang áp dụng</option>
             <option value="all">Tất cả (gồm Rule cũ)</option>
+            <option value="active">Rule đang áp dụng</option>
             <option value="outdated">Chỉ Rule cũ</option>
           </select>
           <button id="btnAddNewLog" class="btn btn-primary hidden" onclick="openEditModal()">+ Thêm Case</button>
@@ -739,7 +740,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: THÊM / SỬA CASE (HỖ TRỢ UPLOAD & DÁN NHIỀU ẢNH) -->
+  <!-- MODAL 2: THÊM / SỬA CASE -->
   <div id="editModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('editModal')">
     <div class="modal">
       <div class="modal-header">
@@ -893,7 +894,7 @@
       </div>
       <div class="modal-body">
         <p style="font-size:13px; color:var(--muted);">
-          Hệ thống tự động bóc tách 9 mục chuẩn, phân loại Seller theo cột <code>Tab_Goc</code> và lấy đúng <b>Tên nhân viên</b> từ file.
+          Hệ thống tự động <b>loại bỏ các dòng khung mẫu trống</b> (chỉ có tiêu đề 1..9 mà không có nội dung) để tiết kiệm dung lượng. Sau khi đẩy xong, bạn có thể bấm nút <b>🧹 Lọc dòng trùng & mẫu trống</b> phía trên để dọn sạch các bản trùng.
         </p>
         <div class="form-grid-3">
           <div class="form-group">
@@ -947,6 +948,7 @@
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    auth.languageCode = "vi";
     const db = getDatabase(app);
     const provider = new GoogleAuthProvider();
 
@@ -954,7 +956,7 @@
     let currentRole = null;
     let allIssues = [];
     let sellersList = ["PVU"];
-    let selectedSeller = localStorage.getItem("kb_selected_seller") || "PVU";
+    let selectedSeller = localStorage.getItem("kb_selected_seller") || "ALL";
     let activeMainTab = "quick";
     let logCurrentPage = 1;
     let logViewAll = false;
@@ -972,7 +974,7 @@
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.style.display = "block";
-      setTimeout(() => { t.style.display = "none"; }, 3200);
+      setTimeout(() => { t.style.display = "none"; }, 3500);
     };
 
     window.openModal = (id) => document.getElementById(id).classList.add("open");
@@ -987,7 +989,6 @@
       signInWithPopup(auth, provider).catch(err => alert("Lỗi đăng nhập: " + err.message));
     };
 
-    // Đăng xuất và đưa ngay về trang đăng nhập
     window.logout = async () => {
       try {
         await signOut(auth);
@@ -1161,13 +1162,14 @@
         document.getElementById("btnAddNewTop").classList.remove("hidden");
         document.getElementById("btnAddNewLog").classList.remove("hidden");
         document.getElementById("btnBatchNormalize").classList.remove("hidden");
+        document.getElementById("btnDeduplicate").classList.remove("hidden");
       }
 
       onValue(ref(db, "sellers"), (snap) => {
         const val = snap.val();
         sellersList = val ? Object.values(val).map(x => x.name) : ["PVU"];
         if (!sellersList.includes(selectedSeller) && selectedSeller !== "ALL") {
-          selectedSeller = sellersList[0] || "ALL";
+          selectedSeller = "ALL";
         }
         renderSellerBar();
         renderAdminSellers();
@@ -1299,6 +1301,33 @@
       return "CHUNG";
     }
 
+    // KIỂM TRA XEM DÒNG CÓ PHẢI LÀ KHUNG MẪU 9 MỤC TRỐNG KHÔNG
+    function isEmptyTemplateItem(item) {
+      const hasImages = Array.isArray(item.images) && item.images.length > 0;
+      if (hasImages || item.docLink || item.contact) return false;
+
+      // Gom tất cả trường nội dung
+      const combined = [
+        item.symptom, item.cause, item.rule, item.checkGuide,
+        item.solution, item.rootCause, item.tickets, item.notes
+      ].join(" ");
+
+      // Xóa sạch tất cả nhãn khung mẫu từ 1 đến 9
+      const stripped = combined
+        .replace(/1[\.\:\)]\s*(?:kh\s*báo\s*lỗi|triệu\s*chứng|vấn\s*đề)\s*[:\-]?/gi, "")
+        .replace(/2[\.\:\)]\s*(?:hệ\s*thống\s*liên\s*quan|phân\s*hệ|hệ\s*thống)\s*[:\-]?/gi, "")
+        .replace(/3[\.\:\)]\s*(?:nguyên\s*nhân\s*gây\s*ra|nguyên\s*nhân)\s*[:\-]?/gi, "")
+        .replace(/4[\.\:\)]\s*(?:rule\s*hệ\s*thống\s*áp\s*dụng|rule\s*hệ\s*thống|rule)\s*[:\-]?/gi, "")
+        .replace(/5[\.\:\)]\s*(?:hdan\s*check\s*lỗi|hướng\s*dẫn\s*check\s*lỗi|check\s*lỗi)\s*[:\-]?/gi, "")
+        .replace(/6[\.\:\)]\s*(?:xử\s*lý\s*hiện\s*tại(?:\s*\(case\s*by\s*case\))?|xử\s*lý\s*hiện\s*tại|cách\s*xử\s*lý)\s*[:\-]?/gi, "")
+        .replace(/7[\.\:\)]\s*(?:xử\s*lý\s*hệ\s*thống\s*triệt\s*để(?:\s*\(root\s*cause\))?(?:\s*cần\s*làm)?|root\s*cause)\s*[:\-]?/gi, "")
+        .replace(/8[\.\:\)]\s*(?:ticket\s*liên\s*quan|ticket)\s*[:\-]?/gi, "")
+        .replace(/9[\.\:\)]\s*(?:ghi\s*chú|lưu\s*ý)\s*[:\-]?/gi, "")
+        .replace(/[\s\.\:\-\(\)\[\]\/,;_]/g, "");
+
+      return stripped.length === 0;
+    }
+
     function parseNineSections(rawText) {
       const text = String(rawText || "").trim();
       if (!text) return null;
@@ -1345,6 +1374,81 @@
       }
       return result;
     }
+
+    // LỌC & XÓA DÒNG TRÙNG LẶP + DÒNG KHUNG MẪU TRỐNG TRÊN DATABASE
+    window.deduplicateDatabase = async () => {
+      if (allIssues.length === 0) return;
+
+      const seenMap = new Map();
+      const deleteIds = [];
+      let emptyTemplateCount = 0;
+      let duplicateCount = 0;
+
+      const sorted = [...allIssues].sort((a, b) => {
+        const scoreA = (a.images?.length || 0) * 10 + (a.author ? 3 : 0) + (a.solution ? 2 : 0) + (a.cause ? 2 : 0);
+        const scoreB = (b.images?.length || 0) * 10 + (b.author ? 3 : 0) + (b.solution ? 2 : 0) + (b.cause ? 2 : 0);
+        return scoreB - scoreA;
+      });
+
+      for (const item of sorted) {
+        if (isEmptyTemplateItem(item)) {
+          deleteIds.push(item.id);
+          emptyTemplateCount++;
+          continue;
+        }
+
+        const normSym = normalizeText(item.symptom).replace(/\s+/g, " ").trim();
+        const normSol = normalizeText(item.solution).replace(/\s+/g, " ").trim();
+        const normSeller = normalizeText(item.seller || "PVU").trim();
+        const normMod = normalizeText(item.module).replace(/\s+/g, " ").trim();
+
+        const fingerprint = `${normSeller}||${normMod}||${normSym}||${normSol}`;
+
+        if (seenMap.has(fingerprint)) {
+          deleteIds.push(item.id);
+          duplicateCount++;
+        } else {
+          seenMap.set(fingerprint, item.id);
+        }
+      }
+
+      if (deleteIds.length === 0) {
+        alert("✅ Không phát hiện dòng trùng lặp hay dòng khung mẫu trống nào trên hệ thống!");
+        return;
+      }
+
+      const remainingCount = allIssues.length - deleteIds.length;
+      if (!confirm(
+        `Kết quả quét trên tổng số ${allIssues.length} dòng:\n` +
+        `• Dòng khung mẫu trống (chỉ có tiêu đề 1..9): ${emptyTemplateCount} dòng\n` +
+        `• Dòng bị trùng nội dung: ${duplicateCount} dòng\n\n` +
+        `Tổng cộng sẽ xóa ${deleteIds.length} dòng thừa và giữ lại ${remainingCount} case chuẩn.\n\nBạn có chắc chắn muốn thực hiện không?`
+      )) {
+        return;
+      }
+
+      const btn = document.getElementById("btnDeduplicate");
+      btn.disabled = true;
+      btn.textContent = `⏳ Đang xóa ${deleteIds.length} dòng...`;
+
+      try {
+        const chunkSize = 500;
+        for (let i = 0; i < deleteIds.length; i += chunkSize) {
+          const chunk = deleteIds.slice(i, i + chunkSize);
+          const batchDeletes = {};
+          chunk.forEach(id => {
+            batchDeletes[`issues/${id}`] = null;
+          });
+          await update(ref(db), batchDeletes);
+        }
+        showToast(`🧹 Đã xóa ${emptyTemplateCount} mẫu trống & ${duplicateCount} dòng trùng! Còn lại ${remainingCount} case.`);
+      } catch (e) {
+        alert("Lỗi khi dọn dữ liệu: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🧹 Lọc dòng trùng & mẫu trống";
+      }
+    };
 
     window.batchNormalizeExistingData = async () => {
       const candidates = allIssues.filter(item =>
@@ -1952,7 +2056,9 @@
       await remove(ref(db, `allowed_users/${key}`));
     };
 
-    // IMPORT EXCEL / CSV
+    // ==========================================
+    // IMPORT EXCEL / CSV (TỰ ĐỘNG BỎ DÒNG KHUNG MẪU TRỐNG)
+    // ==========================================
     window.openImportModal = () => {
       const sel = document.getElementById("importSellerSelect");
       sel.innerHTML = `<option value="AUTO">✨ Tự động tách Seller theo cột Tab_Goc</option>` +
@@ -2007,7 +2113,7 @@
       const sheetName = document.getElementById("importSheetSelect").value;
       const sellerMode = document.getElementById("importSellerSelect").value;
       const previewBox = document.getElementById("importPreviewBox");
-      previewBox.textContent = `⏳ Đang phân tích dữ liệu...`;
+      previewBox.textContent = `⏳ Đang phân tích và lọc các dòng khung mẫu trống...`;
 
       setTimeout(() => {
         try {
@@ -2022,6 +2128,8 @@
           const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
           const rawHeaders = rows.length > 0 ? Object.keys(rows[0]) : [];
 
+          let skippedEmptyTemplates = 0;
+
           parsedImportRows = rows.map(r => {
             const keys = Object.keys(r);
             const findCol = (patterns, excludeKeys = []) => {
@@ -2029,27 +2137,41 @@
               return k ? { key: k, val: String(r[k]).trim() } : { key: "", val: "" };
             };
 
-            const rawTab = findCol(["tab_goc", "tab goc", "sheet"]).val;
+            const tabCol = findCol(["tab_goc", "tab goc", "sheet"]);
+            const rawTab = tabCol.val;
             const detectedSeller = sellerMode === "AUTO"
               ? (rawTab ? detectSellerFromTab(rawTab) : (selectedSeller !== "ALL" ? selectedSeller : "PVU"))
               : sellerMode;
 
-            const modObj = findCol(["phan he", "menu", "module", "chuc nang", "tinh nang", "he thong"]);
-            const symObj = findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta", "tieu de"], [modObj.key]);
-            const solObj = findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly", "ket qua", "noi dung"], [modObj.key, symObj.key]);
+            const modObj = findCol(["phan he", "menu", "module", "chuc nang", "tinh nang", "he thong"], [tabCol.key]);
+            const symObj = findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta", "tieu de"], [tabCol.key, modObj.key]);
+            const solObj = findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly", "ket qua", "noi dung"], [tabCol.key, modObj.key, symObj.key]);
             const authorObj = findCol([
-  "ten nv", "ten nhan vien", "nhan vien", "nguoi viet", "nguoi tao", "nguoi thuc hien",
-  "nguoi xu ly", "nguoi log", "nguoi nhap", "nhan su", "support", "agent",
-  "author", "staff", "pic", "creator", "ho ten", "member", "assignee"
-], [modObj.key, symObj.key, solObj.key]);
+              "ten nv", "ten nhan vien", "nhan vien", "nguoi viet", "nguoi tao", "nguoi thuc hien",
+              "nguoi xu ly", "nguoi log", "nguoi nhap", "nhan su", "support", "agent",
+              "author", "staff", "pic", "creator", "ho ten", "member", "assignee"
+            ], [tabCol.key, modObj.key, symObj.key, solObj.key]);
+            const contactObj = findCol(["dau moi", "slack", "contact"], [tabCol.key, authorObj.key]);
+            const docObj = findCol(["tai lieu", "doc", "link"], [tabCol.key]);
 
             const parsed9 = parseNineSections(symObj.val) || parseNineSections(solObj.val);
 
-            return {
+            let fallbackSymptom = parsed9?.symptom || symObj.val;
+            if (!parsed9 && !fallbackSymptom && !solObj.val) {
+              const usedKeys = [tabCol.key, modObj.key, authorObj.key, contactObj.key, docObj.key];
+              const otherTexts = keys
+                .filter(k => !usedKeys.includes(k) && String(r[k]).trim() !== "")
+                .map(k => `${k}: ${String(r[k]).trim()}`);
+              if (otherTexts.length > 0) {
+                fallbackSymptom = otherTexts.join(" | ");
+              }
+            }
+
+            const itemObj = {
               seller: detectedSeller,
               module: parsed9?.system || modObj.val || rawTab || sheetName,
               author: authorObj.val,
-              symptom: parsed9?.symptom || symObj.val,
+              symptom: fallbackSymptom,
               cause: parsed9?.cause || "",
               rule: parsed9?.rule || "",
               checkGuide: parsed9?.checkGuide || "",
@@ -2057,14 +2179,20 @@
               rootCause: parsed9?.rootCause || "",
               tickets: parsed9?.tickets || "",
               notes: parsed9?.notes || "",
-              contact: findCol(["dau moi", "slack", "contact"], [authorObj.key]).val,
-              docLink: sanitizeUrl(findCol(["tai lieu", "doc", "link"]).val),
+              contact: contactObj.val,
+              docLink: sanitizeUrl(docObj.val),
               images: []
             };
-          }).filter(x => x.symptom || x.solution || x.checkGuide);
+
+            if (isEmptyTemplateItem(itemObj)) {
+              skippedEmptyTemplates++;
+              return null;
+            }
+            return itemObj;
+          }).filter(x => x !== null && (x.symptom || x.solution || x.checkGuide || x.docLink || x.contact));
 
           if (parsedImportRows.length === 0) {
-            previewBox.innerHTML = `⚠️ Không tìm thấy dòng dữ liệu hợp lệ.`;
+            previewBox.innerHTML = `⚠️ Không tìm thấy dòng dữ liệu hợp lệ (Đã lọc bỏ ${skippedEmptyTemplates} dòng khung mẫu trống).`;
             document.getElementById("btnConfirmImport").classList.add("hidden");
             return;
           }
@@ -2088,7 +2216,9 @@
           `).join("");
 
           previewBox.innerHTML = `
-            <div style="margin-bottom:6px;">✅ Tìm thấy <b>${parsedImportRows.length} dòng hợp lệ</b>: ${summaryBadges}</div>
+            <div style="margin-bottom:6px;">
+              ✅ Hợp lệ: <b>${parsedImportRows.length} dòng</b> (Đã tự động bỏ qua <b>${skippedEmptyTemplates} dòng khung mẫu trống</b>) — ${summaryBadges}
+            </div>
             <div style="font-size:11.5px; color:var(--muted); margin-bottom:8px;">Các cột đọc được trong file: <code>${escapeHtml(rawHeaders.join(" | "))}</code></div>
             <table class="preview-mini-table">
               <thead><tr><th>Seller</th><th>2. Hệ thống</th><th>Tên nhân viên</th><th>1. KH báo lỗi</th><th>5-6. Check & Xử lý</th></tr></thead>
@@ -2136,7 +2266,7 @@
         }
 
         closeModal("importModal");
-        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng.`);
+        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng sạch lên Firebase.`);
       } catch (err) {
         alert("Lỗi khi đẩy dữ liệu lên Firebase: " + err.message);
       } finally {
