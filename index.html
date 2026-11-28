@@ -279,6 +279,14 @@
       border-radius: 4px;
       font-weight: 500;
     }
+    .img-count-badge {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
     .result-card-title { font-weight: 600; font-size: 15px; color: var(--dark); margin-bottom: 6px; }
     .result-card-body {
       font-size: 13.5px;
@@ -441,7 +449,7 @@
       background: var(--surface);
       border-radius: 10px;
       width: 100%;
-      max-width: 860px;
+      max-width: 880px;
       max-height: 92vh;
       display: flex;
       flex-direction: column;
@@ -472,6 +480,74 @@
     .form-group label { display: block; font-weight: 600; font-size: 12.5px; margin-bottom: 4px; color: var(--text); }
     textarea.input-box { min-height: 75px; resize: vertical; }
     textarea.input-lg { min-height: 115px; }
+
+    /* KHU VỰC UPLOAD & GALLERY NHIỀU HÌNH ẢNH */
+    .image-upload-box {
+      border: 2px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 14px;
+      background: #f8fafc;
+      text-align: center;
+      transition: 0.15s;
+    }
+    .image-upload-box:hover { border-color: var(--primary); background: #eff6ff; }
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .image-thumb-card {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #fff;
+      aspect-ratio: 4/3;
+    }
+    .image-thumb-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      cursor: zoom-in;
+      display: block;
+    }
+    .image-remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(220, 38, 38, 0.92);
+      color: #fff;
+      font-weight: bold;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .image-remove-btn:hover { background: #b91c1c; }
+
+    /* LIGHTBOX PHÓNG TO ẢNH */
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 250;
+      cursor: zoom-out;
+    }
+    .lightbox-backdrop.open { display: flex; }
+    .lightbox-backdrop img {
+      max-width: 94vw;
+      max-height: 92vh;
+      border-radius: 8px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
 
     .detail-section {
       background: #f8fafc;
@@ -617,7 +693,7 @@
 
         <div style="margin-bottom: 8px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between;">
           <span id="logResultCount">Đang tải dữ liệu...</span>
-          <span>💡 Bấm vào dòng bất kỳ để xem đầy đủ 9 mục chuẩn & Copy nhanh</span>
+          <span>💡 Bấm vào dòng bất kỳ để xem đầy đủ 9 mục chuẩn & Hình ảnh đính kèm</span>
         </div>
 
         <div class="table-wrap">
@@ -663,7 +739,7 @@
     </div>
   </div>
 
-  <!-- MODAL 2: THÊM / SỬA CASE -->
+  <!-- MODAL 2: THÊM / SỬA CASE (HỖ TRỢ UPLOAD & DÁN NHIỀU ẢNH) -->
   <div id="editModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('editModal')">
     <div class="modal">
       <div class="modal-header">
@@ -673,7 +749,7 @@
           <button class="btn btn-outline btn-sm" onclick="closeModal('editModal')">✕</button>
         </div>
       </div>
-      <div class="modal-body">
+      <div class="modal-body" id="editModalBody">
         <input type="hidden" id="editId" />
         <div class="form-grid-3">
           <div class="form-group">
@@ -752,16 +828,29 @@
             </select>
           </div>
         </div>
+
+        <!-- KHU VỰC TẢI LÊN NHIỀU HÌNH ẢNH MINH HỌA -->
+        <div class="form-group">
+          <label>🖼️ Hình ảnh minh họa (Có thể chọn nhiều ảnh cùng lúc hoặc nhấn Ctrl + V để dán ảnh chụp màn hình)</label>
+          <div class="image-upload-box">
+            <input type="file" id="caseImagesInput" accept="image/*" multiple style="display:none;" onchange="handleCaseImagesSelect(this.files)" />
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('caseImagesInput').click()">📁 Chọn nhiều hình ảnh từ máy tính</button>
+            <div style="font-size:12px; color:var(--muted); margin-top:6px;">
+              Hệ thống tự động nén tối ưu dung lượng (giữ rõ nét chữ) • Hỗ trợ thêm hoặc xóa bớt từng ảnh bất kỳ lúc nào.
+            </div>
+            <div id="editImagesPreviewGrid" class="image-grid"></div>
+          </div>
+        </div>
       </div>
       <div class="modal-footer">
         <button id="btnDeleteIssue" class="btn btn-danger hidden" style="margin-right:auto;" onclick="deleteCurrentIssue()">🗑️ Xóa case này</button>
         <button class="btn btn-outline" onclick="closeModal('editModal')">Hủy</button>
-        <button class="btn btn-primary" onclick="saveIssue()">💾 Lưu dữ liệu</button>
+        <button id="btnSaveIssue" class="btn btn-primary" onclick="saveIssue()">💾 Lưu dữ liệu</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 3: QUẢN LÝ SELLER & THÀNH VIÊN (ADMIN - CÓ CHỈNH SỬA QUYỀN EMAIL ĐÃ CẤP) -->
+  <!-- MODAL 3: QUẢN LÝ SELLER & THÀNH VIÊN (ADMIN) -->
   <div id="adminModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('adminModal')">
     <div class="modal">
       <div class="modal-header">
@@ -833,6 +922,11 @@
     </div>
   </div>
 
+  <!-- LIGHTBOX XEM ẢNH PHÓNG TO -->
+  <div id="imageLightbox" class="lightbox-backdrop" onclick="this.classList.remove('open')">
+    <img id="lightboxImg" src="" alt="Phóng to hình ảnh" />
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <!-- FIREBASE SDK & LOGIC -->
@@ -870,6 +964,7 @@
     let parsedImportRows = [];
     let quickTimer = null;
     let logTimer = null;
+    let currentEditImages = []; // Mảng chứa các ảnh (Base64 nén nhẹ) của case đang thêm/sửa
 
     const emailToKey = (email) => email.toLowerCase().trim().replace(/\./g, ",");
 
@@ -882,6 +977,11 @@
 
     window.openModal = (id) => document.getElementById(id).classList.add("open");
     window.closeModal = (id) => document.getElementById(id).classList.remove("open");
+
+    window.openLightbox = (src) => {
+      document.getElementById("lightboxImg").src = src;
+      document.getElementById("imageLightbox").classList.add("open");
+    };
 
     document.getElementById("btnGoogleLogin").onclick = () => {
       signInWithPopup(auth, provider).catch(err => alert("Lỗi đăng nhập: " + err.message));
@@ -903,6 +1003,93 @@
         }
       }
       return s.replace(/[),.;]+$/, "");
+    }
+
+    // HÀM NÉN HÌNH ẢNH TỰ ĐỘNG TRÊN TRÌNH DUYỆT (GIỮ RÕ CHỮ, NHẸ ~100KB/ẢNH)
+    function compressImageFile(file, maxWidth = 1280, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
+            resolve(compressedDataUrl);
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.handleCaseImagesSelect = async (fileList) => {
+      if (!fileList || fileList.length === 0) return;
+      const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+      if (!files.length) return;
+
+      showToast(`⏳ Đang nén và tải lên ${files.length} ảnh...`);
+      for (const file of files) {
+        try {
+          const dataUrl = await compressImageFile(file);
+          currentEditImages.push(dataUrl);
+        } catch (err) {
+          console.error("Lỗi xử lý ảnh:", err);
+        }
+      }
+      document.getElementById("caseImagesInput").value = "";
+      renderEditImagesGrid();
+      showToast(`✅ Đã thêm ${files.length} ảnh vào case!`);
+    };
+
+    // Hỗ trợ dán ảnh trực tiếp bằng Ctrl + V khi đang mở modal Thêm/Sửa
+    document.addEventListener("paste", async (e) => {
+      const editModal = document.getElementById("editModal");
+      if (!editModal.classList.contains("open")) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      const imageFiles = [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) imageFiles.push(file);
+        }
+      }
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        await handleCaseImagesSelect(imageFiles);
+      }
+    });
+
+    window.removeEditImage = (index) => {
+      currentEditImages.splice(index, 1);
+      renderEditImagesGrid();
+    };
+
+    function renderEditImagesGrid() {
+      const grid = document.getElementById("editImagesPreviewGrid");
+      if (!currentEditImages.length) {
+        grid.innerHTML = "";
+        return;
+      }
+      grid.innerHTML = currentEditImages.map((src, idx) => `
+        <div class="image-thumb-card">
+          <img src="${src}" alt="Ảnh ${idx + 1}" onclick="openLightbox('${src}')" title="Bấm để phóng to" />
+          <button type="button" class="image-remove-btn" onclick="removeEditImage(${idx})" title="Xóa ảnh này">✕</button>
+        </div>
+      `).join("");
     }
 
     onAuthStateChanged(auth, async (user) => {
@@ -1001,7 +1188,8 @@
             tickets: auto?.tickets || raw.tickets || "",
             notes: auto?.notes || raw.notes || "",
             author: cleanAuthor,
-            docLink: sanitizeUrl(raw.docLink)
+            docLink: sanitizeUrl(raw.docLink),
+            images: Array.isArray(raw.images) ? raw.images : []
           };
           item._normMod = normalizeText(item.module);
           item._normSym = normalizeText(item.symptom);
@@ -1295,6 +1483,7 @@
       const cardsHtml = topResults.map(({ item, pct }) => {
         const isOutdated = item.outdated === true || item.outdated === "true";
         const previewBody = item.solution || item.checkGuide || item.cause || "(Bấm để xem chi tiết)";
+        const imgCount = item.images ? item.images.length : 0;
 
         return `
           <div class="result-card" onclick="openDetailModal('${item.id}')">
@@ -1305,6 +1494,7 @@
                 ${normQuery ? `<span class="match-badge">Độ khớp ~${pct}%</span>` : ""}
                 ${isOutdated ? `<span class="badge-old">Rule cũ</span>` : ""}
                 ${item.author ? `<span class="author-badge">👤 ${escapeHtml(item.author)}</span>` : ""}
+                ${imgCount > 0 ? `<span class="img-count-badge">🖼️ ${imgCount} ảnh</span>` : ""}
               </div>
               <div style="display:flex; gap:6px;" onclick="event.stopPropagation()">
                 ${item.docLink ? `<a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">📄 Tài liệu</a>` : ""}
@@ -1433,12 +1623,16 @@
       tbody.innerHTML = pageItems.map(item => {
         const isOutdated = item.outdated === true || item.outdated === "true";
         const solText = item.solution || item.checkGuide || item.cause || "";
+        const imgCount = item.images ? item.images.length : 0;
 
         return `
           <tr onclick="openDetailModal('${item.id}')">
             <td><span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span></td>
             <td class="cell-module">${escapeHtml(item.module || "-")}${isOutdated ? '<span class="badge-old">Rule cũ</span>' : ''}</td>
-            <td class="cell-symptom"><div class="clamp-3">${escapeHtml(item.symptom || "-")}</div></td>
+            <td class="cell-symptom">
+              <div class="clamp-3">${escapeHtml(item.symptom || "-")}</div>
+              ${imgCount > 0 ? `<div style="margin-top:4px;"><span class="img-count-badge">🖼️ ${imgCount} ảnh</span></div>` : ""}
+            </td>
             <td class="cell-solution"><div class="clamp-3">${escapeHtml(solText)}</div></td>
             <td class="cell-meta">${item.author ? `👤 ${escapeHtml(item.author)}` : "-"}</td>
             <td class="cell-meta">${item.contact ? `💬 ${escapeHtml(item.contact)}` : "-"}</td>
@@ -1516,6 +1710,19 @@
         </div>
       ` : "";
 
+      const imagesHtml = (item.images && item.images.length > 0) ? `
+        <div class="detail-section">
+          <div class="detail-section-title">🖼️ Hình ảnh minh họa (${item.images.length} ảnh — bấm vào ảnh để phóng to)</div>
+          <div class="image-grid">
+            ${item.images.map((src, i) => `
+              <div class="image-thumb-card">
+                <img src="${src}" alt="Ảnh ${i + 1}" onclick="openLightbox('${src}')" />
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
       let bodyHtml = `
         ${renderBlock("1. KH báo lỗi / Triệu chứng", item.symptom)}
         ${renderBlock("3. Nguyên nhân gây ra", item.cause)}
@@ -1525,6 +1732,7 @@
         ${renderBlock("7. Xử lý hệ thống triệt để (Root cause) cần làm", item.rootCause)}
         ${renderBlock("8. Ticket liên quan", item.tickets)}
         ${renderBlock("9. Ghi chú", item.notes)}
+        ${imagesHtml}
         <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--muted); padding-top:4px;">
           <span>👤 <b>Tên nhân viên:</b> ${escapeHtml(item.author || "Chưa cập nhật")}</span>
           <span>💬 <b>Đầu mối:</b> ${escapeHtml(item.contact || "Chưa cập nhật")}</span>
@@ -1565,6 +1773,8 @@
         document.getElementById("editContact").value = "";
         document.getElementById("editOutdated").value = "false";
         document.getElementById("editDocLink").value = "";
+        currentEditImages = [];
+        renderEditImagesGrid();
         document.getElementById("btnDeleteIssue").classList.add("hidden");
       } else {
         const item = allIssues.find(x => x.id === id);
@@ -1586,6 +1796,8 @@
         document.getElementById("editContact").value = item.contact || "";
         document.getElementById("editOutdated").value = item.outdated ? "true" : "false";
         document.getElementById("editDocLink").value = item.docLink || "";
+        currentEditImages = Array.isArray(item.images) ? [...item.images] : [];
+        renderEditImagesGrid();
         document.getElementById("btnDeleteIssue").classList.remove("hidden");
       }
       openModal("editModal");
@@ -1593,6 +1805,7 @@
 
     window.saveIssue = async () => {
       const id = document.getElementById("editId").value;
+      const btn = document.getElementById("btnSaveIssue");
       const payload = {
         seller: document.getElementById("editSeller").value,
         module: document.getElementById("editModule").value.trim(),
@@ -1608,6 +1821,7 @@
         contact: document.getElementById("editContact").value.trim(),
         outdated: document.getElementById("editOutdated").value === "true",
         docLink: sanitizeUrl(document.getElementById("editDocLink").value),
+        images: currentEditImages,
         updatedAt: Date.now(),
         updatedBy: currentUser.email
       };
@@ -1617,14 +1831,23 @@
         return;
       }
 
-      if (id) {
-        await update(ref(db, `issues/${id}`), payload);
-        showToast("✅ Đã cập nhật case!");
-      } else {
-        await push(ref(db, "issues"), payload);
-        showToast("✅ Đã thêm case mới!");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang lưu...";
+      try {
+        if (id) {
+          await update(ref(db, `issues/${id}`), payload);
+          showToast("✅ Đã cập nhật case!");
+        } else {
+          await push(ref(db, "issues"), payload);
+          showToast("✅ Đã thêm case mới!");
+        }
+        closeModal("editModal");
+      } catch (err) {
+        alert("Lỗi khi lưu dữ liệu: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💾 Lưu dữ liệu";
       }
-      closeModal("editModal");
     };
 
     window.deleteCurrentIssue = async () => {
@@ -1665,7 +1888,6 @@
       await remove(ref(db, `sellers/${name}`));
     };
 
-    // HIỂN THỊ DANH SÁCH EMAIL ĐÃ CẤP QUYỀN KÈM DROPDOWN ĐỔI QUYỀN TRỰC TIẾP
     function renderAdminUsers() {
       const list = document.getElementById("adminUserList");
       if (!list) return;
@@ -1826,7 +2048,8 @@
               tickets: parsed9?.tickets || "",
               notes: parsed9?.notes || "",
               contact: findCol(["dau moi", "slack", "contact"], [authorObj.key]).val,
-              docLink: sanitizeUrl(findCol(["tai lieu", "doc", "link"]).val)
+              docLink: sanitizeUrl(findCol(["tai lieu", "doc", "link"]).val),
+              images: []
             };
           }).filter(x => x.symptom || x.solution || x.checkGuide);
 
@@ -1927,6 +2150,7 @@
         "9. Ghi chú": x.notes || "",
         "Đầu mối": x.contact || "",
         "Tài liệu": x.docLink || "",
+        "Số lượng ảnh": x.images ? x.images.length : 0,
         "Trạng thái": x.outdated ? "Rule cũ" : "Đang áp dụng"
       }));
       const ws = XLSX.utils.json_to_sheet(data);
