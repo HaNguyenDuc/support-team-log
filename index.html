@@ -2038,10 +2038,10 @@
             const symObj = findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta", "tieu de"], [modObj.key]);
             const solObj = findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly", "ket qua", "noi dung"], [modObj.key, symObj.key]);
             const authorObj = findCol([
-              "ten nhan vien", "nhan vien", "nguoi viet", "nguoi tao", "nguoi thuc hien",
-              "nguoi xu ly", "nguoi log", "nguoi nhap", "nhan su", "support", "agent",
-              "author", "staff", "pic", "creator", "ho ten", "member", "assignee"
-            ], [modObj.key, symObj.key, solObj.key]);
+  "ten nv", "ten nhan vien", "nhan vien", "nguoi viet", "nguoi tao", "nguoi thuc hien",
+  "nguoi xu ly", "nguoi log", "nguoi nhap", "nhan su", "support", "agent",
+  "author", "staff", "pic", "creator", "ho ten", "member", "assignee"
+], [modObj.key, symObj.key, solObj.key]);
 
             const parsed9 = parseNineSections(symObj.val) || parseNineSections(solObj.val);
 
