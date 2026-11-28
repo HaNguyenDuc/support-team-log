@@ -115,7 +115,7 @@
     .btn-dark-outline:hover { background: rgba(255,255,255,0.2); }
     .btn-danger { background: #fee2e2; color: var(--danger); }
     .btn-danger:hover { background: #fecaca; }
-    .btn-danger-solid { background: var(--danger); color: #fff; }
+    .btn-danger-solid { background: var(--danger); color: #fff; font-weight: 600; }
     .btn-danger-solid:hover { background: #b91c1c; }
     .btn-sm { padding: 4px 8px; font-size: 12px; }
 
@@ -541,6 +541,20 @@
     }
     .image-remove-btn:hover { background: #b91c1c; }
 
+    /* DANGER ZONE TRONG ADMIN MODAL */
+    .danger-zone-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 6px;
+    }
+    .danger-zone-box h4 {
+      color: var(--danger);
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
     /* LIGHTBOX PHÓNG TO ẢNH */
     .lightbox-backdrop {
       position: fixed;
@@ -657,7 +671,6 @@
             <button id="tabBtnLog" class="mode-tab" onclick="switchMainTab('log')">📋 Xem Nhật ký toàn bộ (<span id="totalBadgeCount">0</span>)</button>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button id="btnDeleteAllAdmin" class="btn btn-danger-solid btn-sm hidden" onclick="deleteAllIssuesAdmin()">🗑️ Xóa toàn bộ dữ liệu</button>
             <button id="btnDeduplicate" class="btn btn-danger btn-sm hidden" onclick="deduplicateDatabase()">🧹 Lọc dòng trùng & mẫu trống</button>
             <button id="btnBatchNormalize" class="btn btn-warning btn-sm hidden" onclick="batchNormalizeExistingData()">✨ Chuẩn hóa tách 9 mục hàng loạt</button>
             <button id="btnAddNewTop" class="btn btn-primary btn-sm hidden" onclick="openEditModal()">+ Thêm Case mới</button>
@@ -888,7 +901,7 @@
     </div>
   </div>
 
-  <!-- MODAL 3: QUẢN LÝ SELLER & THÀNH VIÊN (ADMIN) -->
+  <!-- MODAL 3: QUẢN LÝ SELLER & THÀNH VIÊN (CHỈ ADMIN) -->
   <div id="adminModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('adminModal')">
     <div class="modal">
       <div class="modal-header">
@@ -905,7 +918,7 @@
           <div id="adminSellerList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
         </div>
 
-        <div>
+        <div style="border-bottom:1px solid var(--border); padding-bottom:14px;">
           <h4 style="margin-bottom:8px;">2. Danh sách Email được phép truy cập (Đổi quyền trực tiếp bên phải)</h4>
           <div style="display:grid; grid-template-columns: 1fr 150px auto; gap:8px; margin-bottom:10px;">
             <input type="email" id="newUserEmail" class="input-box" placeholder="email.dongnghiep@congty.com" />
@@ -917,6 +930,15 @@
             <button class="btn btn-primary" onclick="addAllowedUser()">+ Cấp quyền</button>
           </div>
           <div id="adminUserList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <!-- VÙNG NGUY HIỂM: CHỈ ADMIN MỚI THẤY VÀ THAO TÁC ĐƯỢC -->
+        <div id="adminDangerZone" class="danger-zone-box hidden">
+          <h4>⚠️ 3. Reset & Xóa toàn bộ dữ liệu để Import lại (Chỉ dành cho Admin)</h4>
+          <p style="font-size:12.5px; color:#7f1d1d; margin-bottom:10px;">
+            Thao tác này sẽ xóa sạch toàn bộ <b id="adminTotalIssuesText">0</b> case đang lưu trên database để bạn import lại file mới từ đầu (danh sách Seller và phân quyền thành viên vẫn được giữ nguyên).
+          </p>
+          <button id="btnResetAllIssues" type="button" class="btn btn-danger-solid btn-sm" onclick="resetAllIssuesDatabase()">🗑️ Xóa toàn bộ dữ liệu để Import lại</button>
         </div>
       </div>
     </div>
@@ -1205,15 +1227,13 @@
       document.getElementById("userRoleDisplay").textContent = currentRole;
 
       const canEdit = currentRole === "admin" || currentRole === "editor";
-      // Chỉ tài khoản Admin mới nhìn thấy nút Quản lý & nút Xóa toàn bộ dữ liệu
       if (currentRole === "admin") {
         document.getElementById("btnAdminPanel").classList.remove("hidden");
-        document.getElementById("btnDeleteAllAdmin").classList.remove("hidden");
+        document.getElementById("adminDangerZone").classList.remove("hidden");
       } else {
         document.getElementById("btnAdminPanel").classList.add("hidden");
-        document.getElementById("btnDeleteAllAdmin").classList.add("hidden");
+        document.getElementById("adminDangerZone").classList.add("hidden");
       }
-
       if (canEdit) {
         document.getElementById("btnImportExcel").classList.remove("hidden");
         document.getElementById("btnAddNewTop").classList.remove("hidden");
@@ -1273,51 +1293,12 @@
 
         allIssues.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         document.getElementById("totalBadgeCount").textContent = allIssues.length;
+        const adminCountEl = document.getElementById("adminTotalIssuesText");
+        if (adminCountEl) adminCountEl.textContent = allIssues.length;
         updateFilterDropdowns();
         refreshCurrentTabView();
       });
     }
-
-    // XÓA TOÀN BỘ DỮ LIỆU (CHỈ DÀNH CHO ADMIN)
-    window.deleteAllIssuesAdmin = async () => {
-      if (currentRole !== "admin") {
-        alert("⛔ Chỉ tài khoản có quyền Admin mới được phép thực hiện thao tác này!");
-        return;
-      }
-      if (allIssues.length === 0) {
-        alert("Hiện tại danh sách dữ liệu đang trống (0 case).");
-        return;
-      }
-
-      const step1 = confirm(
-        `⚠️ CẢNH BÁO QUAN TRỌNG:\n\nBạn đang chuẩn bị XÓA VĨNH VIỄN toàn bộ ${allIssues.length} case (bao gồm cả hình ảnh đính kèm) trên hệ thống để import lại từ đầu.\n\nHành động này KHÔNG THỂ HOÀN TÁC. Bạn có chắc chắn muốn tiếp tục?`
-      );
-      if (!step1) return;
-
-      const confirmPhrase = prompt(`Để xác nhận xóa sạch toàn bộ ${allIssues.length} dòng dữ liệu, vui lòng gõ chính xác cụm từ: XOA TAT CA`);
-      if (confirmPhrase === null) return;
-      if (confirmPhrase.trim().toUpperCase() !== "XOA TAT CA") {
-        alert("❌ Cụm từ xác nhận không khớp. Đã hủy thao tác xóa dữ liệu.");
-        return;
-      }
-
-      const btn = document.getElementById("btnDeleteAllAdmin");
-      btn.disabled = true;
-      btn.textContent = "⏳ Đang xóa toàn bộ dữ liệu...";
-
-      try {
-        await remove(ref(db, "issues"));
-        showToast("🗑️ Đã xóa sạch toàn bộ dữ liệu! Sẵn sàng để import lại file mới.");
-        if (confirm("Đã xóa sạch toàn bộ dữ liệu cũ! Bạn có muốn mở ngay cửa sổ Import Excel / CSV để tải file mới lên không?")) {
-          openImportModal();
-        }
-      } catch (err) {
-        alert("Lỗi khi xóa dữ liệu (vui lòng kiểm tra Firebase Rules): " + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "🗑️ Xóa toàn bộ dữ liệu";
-      }
-    };
 
     window.switchMainTab = (tab) => {
       activeMainTab = tab;
@@ -1483,6 +1464,42 @@
       }
       return result;
     }
+
+    // XÓA TOÀN BỘ DỮ LIỆU ĐỂ IMPORT LẠI (CHỈ GIỚI HẠN QUYỀN ADMIN)
+    window.resetAllIssuesDatabase = async () => {
+      if (currentRole !== "admin") {
+        alert("⛔ Từ chối truy cập: Chỉ tài khoản có quyền ADMIN mới được thực hiện thao tác này!");
+        return;
+      }
+      if (allIssues.length === 0) {
+        alert("Database hiện đang trống, không có dữ liệu để xóa.");
+        return;
+      }
+
+      const confirmText = prompt(
+        `⚠️ CẢNH BÁO: Bạn đang chuẩn bị XÓA VĨNH VIỄN toàn bộ ${allIssues.length} case trên hệ thống để import lại từ đầu.\n\nNhập chính xác cụm từ "XOA TAT CA" vào ô bên dưới để xác nhận:`
+      );
+      if (confirmText === null) return;
+      if (confirmText.trim().toUpperCase() !== "XOA TAT CA") {
+        alert("Chuỗi xác nhận không khớp. Đã hủy thao tác xóa dữ liệu.");
+        return;
+      }
+
+      const btn = document.getElementById("btnResetAllIssues");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang xóa toàn bộ dữ liệu...";
+
+      try {
+        await remove(ref(db, "issues"));
+        closeModal("adminModal");
+        showToast("🗑️ Đã xóa sạch toàn bộ dữ liệu! Bạn có thể bấm Import Excel / CSV ngay bây giờ.");
+      } catch (e) {
+        alert("Lỗi khi xóa dữ liệu: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🗑️ Xóa toàn bộ dữ liệu để Import lại";
+      }
+    };
 
     window.deduplicateDatabase = async () => {
       if (allIssues.length === 0) return;
@@ -1652,4 +1669,810 @@
               Nhập vấn đề của User để tìm nhanh Top 20 case giống nhất
             </div>
             <div>Chế độ tra cứu nhanh không tải toàn bộ danh sách để đảm bảo tốc độ phản hồi tức thì.</div>
-            ${pillsHtml ? `<div style="margin-top:18px; font-size:12px; font
+            ${pillsHtml ? `<div style="margin-top:18px; font-size:12px; font-weight:600; text-transform:uppercase;">Hoặc lọc nhanh theo hệ thống phổ biến:</div><div class="module-suggestions">${pillsHtml}</div>` : ""}
+          </div>
+        `;
+        return;
+      }
+
+      const normQuery = normalizeText(rawQuery);
+      const words = normQuery.split(/\s+/).filter(w => w.length >= 2);
+      const maxPossibleScore = normQuery ? (12 + words.length * 6) : 1;
+
+      const scored = [];
+      for (const item of allIssues) {
+        const itemSeller = item.seller || "PVU";
+        if (selectedSeller !== "ALL" && itemSeller !== selectedSeller) continue;
+        if (modFilter && item.module.trim() !== modFilter) continue;
+        if (menuFilter && item.mainMenu.trim() !== menuFilter) continue;
+        if (authorFilter && item.author.trim() !== authorFilter) continue;
+
+        if (!normQuery) {
+          scored.push({ item, score: 1, pct: 100 });
+          continue;
+        }
+
+        let score = 0;
+        if (item._normSym.includes(normQuery)) score += 12;
+        else if (item._normSol.includes(normQuery)) score += 7;
+        else if (item._normAll.includes(normQuery)) score += 4;
+
+        let matchedWords = 0;
+        for (const w of words) {
+          let wordMatched = false;
+          if (item._normSym.includes(w)) { score += 5; wordMatched = true; }
+          if (item._normMod.includes(w)) { score += 3; wordMatched = true; }
+          if (item._normSol.includes(w)) { score += 3; wordMatched = true; }
+          if (item._normExtra.includes(w)) { score += 1; wordMatched = true; }
+          if (wordMatched) matchedWords++;
+        }
+
+        if (score > 0 && (words.length <= 1 || matchedWords >= Math.ceil(words.length * 0.5))) {
+          const pct = Math.min(99, Math.max(40, Math.round((score / maxPossibleScore) * 100)));
+          scored.push({ item, score, pct });
+        }
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      const topResults = scored.slice(0, 20);
+
+      if (topResults.length === 0) {
+        container.innerHTML = `<div class="empty-search-state">Không tìm thấy case nào liên quan đến "<b>${escapeHtml(rawQuery)}</b>". Thử rút gọn từ khóa hoặc chuyển sang <b>🌐 Tất cả Seller</b>.</div>`;
+        return;
+      }
+
+      const canEdit = currentRole === "admin" || currentRole === "editor";
+      const cardsHtml = topResults.map(({ item, pct }) => {
+        const isOutdated = item.outdated === true || item.outdated === "true";
+        const previewBody = item.solution || item.checkGuide || item.cause || "(Bấm để xem chi tiết)";
+        const imgCount = item.images ? item.images.length : 0;
+        const menuTrail = [item.mainMenu, item.subMenu].filter(Boolean).join(" › ");
+
+        return `
+          <div class="result-card" onclick="openDetailModal('${item.id}')">
+            <div class="result-card-top">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span>
+                <span style="font-weight:700; color:var(--primary);">${escapeHtml(item.module || "Chung")}</span>
+                ${menuTrail ? `<span class="menu-badge">📂 ${escapeHtml(menuTrail)}</span>` : ""}
+                ${item.date ? `<span class="author-badge">📅 ${escapeHtml(item.date)}</span>` : ""}
+                ${normQuery ? `<span class="match-badge">Độ khớp ~${pct}%</span>` : ""}
+                ${isOutdated ? `<span class="badge-old">Rule cũ</span>` : ""}
+                ${item.author ? `<span class="author-badge">👤 ${escapeHtml(item.author)}</span>` : ""}
+                ${imgCount > 0 ? `<span class="img-count-badge">🖼️ ${imgCount} ảnh</span>` : ""}
+              </div>
+              <div style="display:flex; gap:6px;" onclick="event.stopPropagation()">
+                ${item.docLink ? `<a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">📄 Tài liệu</a>` : ""}
+                <button class="btn btn-outline btn-sm" onclick="copySolution('${item.id}')">📋 Copy xử lý</button>
+                ${canEdit ? `<button class="btn btn-outline btn-sm" onclick="openEditModal('${item.id}')">✏️ Chỉnh sửa</button>` : ""}
+              </div>
+            </div>
+            <div class="result-card-title">${highlightWords(item.symptom || "-", rawQuery)}</div>
+            <div class="result-card-body">${highlightWords(previewBody, rawQuery)}</div>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div style="margin-bottom:8px; font-size:12.5px; color:var(--muted);">
+          Tìm thấy <b>${scored.length}</b> kết quả liên quan — đang hiển thị <b>Top ${topResults.length}</b> kết quả sát nhất:
+        </div>
+        <div class="result-cards">${cardsHtml}</div>
+      `;
+    };
+
+    function highlightWords(text, query) {
+      const safe = escapeHtml(text);
+      if (!query) return safe;
+      const words = query.trim().split(/\s+/).filter(w => w.length >= 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      if (!words.length) return safe;
+      const regex = new RegExp(`(${words.join("|")})`, "gi");
+      return safe.replace(regex, "<mark>$1</mark>");
+    }
+
+    // ==========================================
+    // TAB 2: XEM NHẬT KÝ TOÀN BỘ
+    // ==========================================
+    window.debouncedLogSearch = () => {
+      clearTimeout(logTimer);
+      logTimer = setTimeout(() => { logCurrentPage = 1; renderLogTable(); }, 150);
+    };
+
+    window.resetLogPageAndRender = () => {
+      logCurrentPage = 1;
+      renderLogTable();
+    };
+
+    window.goToLogPage = (page) => {
+      logViewAll = false;
+      logCurrentPage = page;
+      renderLogTable();
+    };
+
+    window.toggleLogViewAll = () => {
+      logViewAll = !logViewAll;
+      logCurrentPage = 1;
+      renderLogTable();
+    };
+
+    function renderPaginationButtons(totalPages) {
+      const container = document.getElementById("paginationControls");
+      let html = "";
+
+      if (!logViewAll && totalPages > 1) {
+        const pages = [];
+        for (let p = 1; p <= totalPages; p++) {
+          if (p === 1 || p === totalPages || (p >= logCurrentPage - 2 && p <= logCurrentPage + 2)) {
+            pages.push(p);
+          } else if (pages[pages.length - 1] !== "...") {
+            pages.push("...");
+          }
+        }
+
+        pages.forEach(p => {
+          if (p === "...") {
+            html += `<span style="padding:0 4px; color:var(--muted);">...</span>`;
+          } else {
+            const active = p === logCurrentPage ? "active" : "";
+            html += `<button class="page-btn ${active}" onclick="goToLogPage(${p})">${p}</button>`;
+          }
+        });
+      }
+
+      html += `<button class="page-btn view-all-btn ${logViewAll ? 'active' : ''}" onclick="toggleLogViewAll()">${logViewAll ? '📑 Thu gọn phân trang (50/trang)' : '📋 Xem tất cả'}</button>`;
+      container.innerHTML = html;
+    }
+
+    window.renderLogTable = () => {
+      const q = normalizeText(document.getElementById("logSearchInput").value.trim());
+      const modFilter = document.getElementById("logModuleFilter").value;
+      const menuFilter = document.getElementById("logMainMenuFilter").value;
+      const authorFilter = document.getElementById("logAuthorFilter").value;
+      const statusFilter = document.getElementById("logStatusFilter").value;
+      const tbody = document.getElementById("tableBody");
+
+      const filtered = allIssues.filter(item => {
+        const itemSeller = item.seller || "PVU";
+        if (selectedSeller !== "ALL" && itemSeller !== selectedSeller) return false;
+        if (modFilter && item.module.trim() !== modFilter) return false;
+        if (menuFilter && item.mainMenu.trim() !== menuFilter) return false;
+        if (authorFilter && item.author.trim() !== authorFilter) return false;
+        const isOutdated = item.outdated === true || item.outdated === "true";
+        if (statusFilter === "active" && isOutdated) return false;
+        if (statusFilter === "outdated" && !isOutdated) return false;
+
+        if (!q) return true;
+        return q.split(/\s+/).every(word => item._normAll.includes(word));
+      });
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / LOG_PAGE_SIZE));
+      if (logCurrentPage > totalPages) logCurrentPage = totalPages;
+      if (logCurrentPage < 1) logCurrentPage = 1;
+
+      const pageItems = logViewAll
+        ? filtered
+        : filtered.slice((logCurrentPage - 1) * LOG_PAGE_SIZE, logCurrentPage * LOG_PAGE_SIZE);
+
+      document.getElementById("logResultCount").textContent =
+        `Tổng cộng ${filtered.length} case (Seller: ${selectedSeller === "ALL" ? "Tất cả" : selectedSeller})`;
+      document.getElementById("pageInfoText").textContent = logViewAll
+        ? `Đang hiển thị toàn bộ ${filtered.length} dòng`
+        : `Trang ${logCurrentPage} / ${totalPages} (Hiển thị ${pageItems.length} dòng)`;
+
+      renderPaginationButtons(totalPages);
+
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:28px; color:var(--muted);">Không tìm thấy case nào khớp điều kiện lọc.</td></tr>`;
+        return;
+      }
+
+      const canEdit = currentRole === "admin" || currentRole === "editor";
+      tbody.innerHTML = pageItems.map(item => {
+        const isOutdated = item.outdated === true || item.outdated === "true";
+        const solText = item.solution || item.checkGuide || item.cause || "";
+        const imgCount = item.images ? item.images.length : 0;
+
+        return `
+          <tr onclick="openDetailModal('${item.id}')">
+            <td><span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span></td>
+            <td class="cell-meta">${escapeHtml(item.date || "-")}</td>
+            <td class="cell-module">${escapeHtml(item.module || "-")}${isOutdated ? '<span class="badge-old">Rule cũ</span>' : ''}</td>
+            <td class="cell-meta">${escapeHtml(item.mainMenu || "-")}</td>
+            <td class="cell-meta">${escapeHtml(item.subMenu || "-")}</td>
+            <td class="cell-symptom">
+              <div class="clamp-3">${escapeHtml(item.symptom || "-")}</div>
+              ${imgCount > 0 ? `<div style="margin-top:4px;"><span class="img-count-badge">🖼️ ${imgCount} ảnh</span></div>` : ""}
+            </td>
+            <td class="cell-solution"><div class="clamp-3">${escapeHtml(solText)}</div></td>
+            <td class="cell-meta">${item.author ? `👤 ${escapeHtml(item.author)}` : "-"}</td>
+            <td class="cell-meta">${item.contact ? `💬 ${escapeHtml(item.contact)}` : "-"}</td>
+            <td class="cell-meta" onclick="event.stopPropagation()">
+              ${item.docLink ? `<a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" class="doc-link-btn">📄 Tài liệu</a>` : "-"}
+            </td>
+            <td class="cell-actions" onclick="event.stopPropagation()">
+              <button class="btn btn-outline btn-sm" onclick="copySolution('${item.id}')">📋 Copy</button>
+              ${canEdit ? `<button class="btn btn-outline btn-sm" onclick="openEditModal('${item.id}')">✏️ Chỉnh sửa</button>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    };
+
+    // ==========================================
+    // CHI TIẾT, THÊM / SỬA & ADMIN
+    // ==========================================
+    window.autoSplitFromSymptom = () => {
+      const raw = document.getElementById("editSymptom").value;
+      const parsed = parseNineSections(raw);
+      if (!parsed) {
+        alert("Không nhận diện được các đầu mục đánh số (1. KH báo lỗi... 6. Xử lý hiện tại...) trong ô KH báo lỗi.");
+        return;
+      }
+      if (parsed.symptom) document.getElementById("editSymptom").value = parsed.symptom;
+      if (parsed.system) document.getElementById("editModule").value = parsed.system;
+      if (parsed.cause) document.getElementById("editCause").value = parsed.cause;
+      if (parsed.rule) document.getElementById("editRule").value = parsed.rule;
+      if (parsed.checkGuide) document.getElementById("editCheckGuide").value = parsed.checkGuide;
+      if (parsed.solution) document.getElementById("editSolution").value = parsed.solution;
+      if (parsed.rootCause) document.getElementById("editRootCause").value = parsed.rootCause;
+      if (parsed.tickets) document.getElementById("editTickets").value = parsed.tickets;
+      if (parsed.notes) document.getElementById("editNotes").value = parsed.notes;
+      showToast("✨ Đã tự động tách nội dung vào đúng 9 mục!");
+    };
+
+    function formatFullNineText(item) {
+      const lines = [
+        `1. KH báo lỗi: ${item.symptom || ""}`,
+        `2. Hệ thống liên quan: ${item.module || ""}`,
+        item.cause ? `3. Nguyên nhân gây ra: ${item.cause}` : "",
+        item.rule ? `4. Rule hệ thống áp dụng: ${item.rule}` : "",
+        item.checkGuide ? `5. Hdan check lỗi: ${item.checkGuide}` : "",
+        item.solution ? `6. Xử lý hiện tại (case by case): ${item.solution}` : "",
+        item.rootCause ? `7. Xử lý hệ thống triệt để (root cause) cần làm: ${item.rootCause}` : "",
+        item.tickets ? `8. Ticket liên quan: ${item.tickets}` : "",
+        item.notes ? `9. Ghi chú: ${item.notes}` : ""
+      ].filter(Boolean);
+      return lines.join("\n");
+    }
+
+    window.copySolution = (id) => {
+      const item = allIssues.find(x => x.id === id);
+      if (!item) return;
+      const textToCopy = (item.cause || item.rule || item.checkGuide || item.rootCause)
+        ? formatFullNineText(item)
+        : (item.solution || item.symptom || "");
+      navigator.clipboard.writeText(textToCopy);
+      showToast("✅ Đã copy nội dung xử lý vào bộ nhớ tạm!");
+    };
+
+    window.openDetailModal = (id) => {
+      const item = allIssues.find(x => x.id === id);
+      if (!item) return;
+      const isOutdated = item.outdated === true || item.outdated === "true";
+
+      document.getElementById("detailTitle").innerHTML =
+        `<span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span> ${escapeHtml(item.module || "")} ${isOutdated ? '<span class="badge-old">Rule cũ</span>' : ''}`;
+
+      const renderBlock = (label, val) => val ? `
+        <div class="detail-section">
+          <div class="detail-section-title">${label}</div>
+          <div class="detail-section-content">${escapeHtml(val)}</div>
+        </div>
+      ` : "";
+
+      const imagesHtml = (item.images && item.images.length > 0) ? `
+        <div class="detail-section">
+          <div class="detail-section-title">🖼️ Hình ảnh minh họa (${item.images.length} ảnh — bấm vào ảnh để phóng to)</div>
+          <div class="image-grid">
+            ${item.images.map((src, i) => `
+              <div class="image-thumb-card">
+                <img src="${src}" alt="Ảnh ${i + 1}" onclick="openLightbox('${src}')" />
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      let bodyHtml = `
+        <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--text); background:#eff6ff; padding:8px 12px; border-radius:6px; border:1px solid #bfdbfe;">
+          <span>📅 <b>Ngày:</b> ${escapeHtml(item.date || "Chưa có")}</span>
+          <span>📂 <b>Menu chính:</b> ${escapeHtml(item.mainMenu || "Chưa có")}</span>
+          <span>📑 <b>Menu con:</b> ${escapeHtml(item.subMenu || "Chưa có")}</span>
+        </div>
+        ${renderBlock("1. KH báo lỗi / Triệu chứng", item.symptom)}
+        ${renderBlock("3. Nguyên nhân gây ra", item.cause)}
+        ${renderBlock("4. Rule hệ thống áp dụng", item.rule)}
+        ${renderBlock("5. Hướng dẫn check lỗi", item.checkGuide)}
+        ${renderBlock("6. Xử lý hiện tại (Case by case)", item.solution)}
+        ${renderBlock("7. Xử lý hệ thống triệt để (Root cause) cần làm", item.rootCause)}
+        ${renderBlock("8. Ticket liên quan", item.tickets)}
+        ${renderBlock("9. Ghi chú", item.notes)}
+        ${imagesHtml}
+        <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--muted); padding-top:4px;">
+          <span>👤 <b>Tên nhân viên:</b> ${escapeHtml(item.author || "Chưa cập nhật")}</span>
+          <span>💬 <b>Đầu mối:</b> ${escapeHtml(item.contact || "Chưa cập nhật")}</span>
+          ${item.docLink ? `<span>📄 <a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer">Mở Tài liệu</a></span>` : ""}
+        </div>
+      `;
+      document.getElementById("detailBody").innerHTML = bodyHtml;
+
+      document.getElementById("detailCopyBtn").onclick = () => copySolution(id);
+      const editBtn = document.getElementById("detailEditBtn");
+      if (currentRole === "admin" || currentRole === "editor") {
+        editBtn.classList.remove("hidden");
+        editBtn.onclick = () => { closeModal("detailModal"); openEditModal(id); };
+      } else {
+        editBtn.classList.add("hidden");
+      }
+      openModal("detailModal");
+    };
+
+    window.openEditModal = (id = null) => {
+      const sellerSelect = document.getElementById("editSeller");
+      sellerSelect.innerHTML = sellersList.map(s => `<option value="${s}">${s}</option>`).join("");
+
+      if (!id) {
+        const now = new Date();
+        const todayStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+        document.getElementById("editModalTitle").textContent = "Thêm Case mới (Mẫu 9 mục chuẩn)";
+        document.getElementById("editId").value = "";
+        sellerSelect.value = selectedSeller !== "ALL" ? selectedSeller : (sellersList[0] || "PVU");
+        document.getElementById("editDate").value = todayStr;
+        document.getElementById("editModule").value = "";
+        document.getElementById("editMainMenu").value = "";
+        document.getElementById("editSubMenu").value = "";
+        document.getElementById("editAuthor").value = currentUser?.displayName || "";
+        document.getElementById("editSymptom").value = "";
+        document.getElementById("editCause").value = "";
+        document.getElementById("editRule").value = "";
+        document.getElementById("editCheckGuide").value = "";
+        document.getElementById("editSolution").value = "";
+        document.getElementById("editRootCause").value = "";
+        document.getElementById("editTickets").value = "";
+        document.getElementById("editNotes").value = "";
+        document.getElementById("editContact").value = "";
+        document.getElementById("editOutdated").value = "false";
+        document.getElementById("editDocLink").value = "";
+        currentEditImages = [];
+        renderEditImagesGrid();
+        document.getElementById("btnDeleteIssue").classList.add("hidden");
+      } else {
+        const item = allIssues.find(x => x.id === id);
+        if (!item) return;
+
+        document.getElementById("editModalTitle").textContent = "Chỉnh sửa Case";
+        document.getElementById("editId").value = item.id;
+        sellerSelect.value = item.seller || "PVU";
+        document.getElementById("editDate").value = item.date || "";
+        document.getElementById("editModule").value = item.module || "";
+        document.getElementById("editMainMenu").value = item.mainMenu || "";
+        document.getElementById("editSubMenu").value = item.subMenu || "";
+        document.getElementById("editAuthor").value = item.author || "";
+        document.getElementById("editSymptom").value = item.symptom || "";
+        document.getElementById("editCause").value = item.cause || "";
+        document.getElementById("editRule").value = item.rule || "";
+        document.getElementById("editCheckGuide").value = item.checkGuide || "";
+        document.getElementById("editSolution").value = item.solution || "";
+        document.getElementById("editRootCause").value = item.rootCause || "";
+        document.getElementById("editTickets").value = item.tickets || "";
+        document.getElementById("editNotes").value = item.notes || "";
+        document.getElementById("editContact").value = item.contact || "";
+        document.getElementById("editOutdated").value = item.outdated ? "true" : "false";
+        document.getElementById("editDocLink").value = item.docLink || "";
+        currentEditImages = Array.isArray(item.images) ? [...item.images] : [];
+        renderEditImagesGrid();
+        document.getElementById("btnDeleteIssue").classList.remove("hidden");
+      }
+      openModal("editModal");
+    };
+
+    window.saveIssue = async () => {
+      const id = document.getElementById("editId").value;
+      const btn = document.getElementById("btnSaveIssue");
+      const payload = {
+        seller: document.getElementById("editSeller").value,
+        date: document.getElementById("editDate").value.trim(),
+        module: document.getElementById("editModule").value.trim(),
+        mainMenu: document.getElementById("editMainMenu").value.trim(),
+        subMenu: document.getElementById("editSubMenu").value.trim(),
+        author: document.getElementById("editAuthor").value.trim(),
+        symptom: document.getElementById("editSymptom").value.trim(),
+        cause: document.getElementById("editCause").value.trim(),
+        rule: document.getElementById("editRule").value.trim(),
+        checkGuide: document.getElementById("editCheckGuide").value.trim(),
+        solution: document.getElementById("editSolution").value.trim(),
+        rootCause: document.getElementById("editRootCause").value.trim(),
+        tickets: document.getElementById("editTickets").value.trim(),
+        notes: document.getElementById("editNotes").value.trim(),
+        contact: document.getElementById("editContact").value.trim(),
+        outdated: document.getElementById("editOutdated").value === "true",
+        docLink: sanitizeUrl(document.getElementById("editDocLink").value),
+        images: currentEditImages,
+        updatedAt: Date.now(),
+        updatedBy: currentUser.email
+      };
+
+      if (!payload.module || !payload.symptom) {
+        alert("Vui lòng nhập ít nhất Hệ thống liên quan và KH báo lỗi!");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang lưu...";
+      try {
+        if (id) {
+          await update(ref(db, `issues/${id}`), payload);
+          showToast("✅ Đã cập nhật case!");
+        } else {
+          await push(ref(db, "issues"), payload);
+          showToast("✅ Đã thêm case mới!");
+        }
+        closeModal("editModal");
+      } catch (err) {
+        alert("Lỗi khi lưu dữ liệu: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "💾 Lưu dữ liệu";
+      }
+    };
+
+    window.deleteCurrentIssue = async () => {
+      const id = document.getElementById("editId").value;
+      if (!id || !confirm("Bạn chắc chắn muốn xóa vĩnh viễn case này?")) return;
+      await remove(ref(db, `issues/${id}`));
+      closeModal("editModal");
+      showToast("🗑️ Đã xóa case.");
+    };
+
+    window.openAdminModal = () => {
+      const adminCountEl = document.getElementById("adminTotalIssuesText");
+      if (adminCountEl) adminCountEl.textContent = allIssues.length;
+      renderAdminSellers();
+      renderAdminUsers();
+      openModal("adminModal");
+    };
+
+    function renderAdminSellers() {
+      const box = document.getElementById("adminSellerList");
+      if (!box) return;
+      box.innerHTML = sellersList.map(s => `
+        <span class="badge-seller" style="padding:5px 10px; font-size:13px;">
+          ${escapeHtml(s)}
+          ${s !== "PVU" ? `<button onclick="removeSeller('${s}')" style="margin-left:6px; background:none; color:#dc2626; font-weight:bold;">✕</button>` : ""}
+        </span>
+      `).join("");
+    }
+
+    window.addSeller = async () => {
+      const name = document.getElementById("newSellerInput").value.trim().toUpperCase();
+      if (!name) return;
+      await set(ref(db, `sellers/${name}`), { name });
+      document.getElementById("newSellerInput").value = "";
+      showToast(`✅ Đã thêm Seller ${name}`);
+    };
+
+    window.removeSeller = async (name) => {
+      if (!confirm(`Xóa nhãn Seller "${name}"?`)) return;
+      await remove(ref(db, `sellers/${name}`));
+    };
+
+    function renderAdminUsers() {
+      const list = document.getElementById("adminUserList");
+      if (!list) return;
+      list.innerHTML = Object.entries(allowedUsersMap).map(([key, u]) => {
+        const isSelf = u.email === currentUser?.email;
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; background:#f8fafc; border-radius:6px; border:1px solid var(--border); flex-wrap:wrap;">
+            <span><b>${escapeHtml(u.email)}</b> <span class="role-tag">${escapeHtml(u.role)}</span></span>
+            ${isSelf
+              ? `<span style="font-size:12px; color:var(--muted);">(Bạn — Admin gốc)</span>`
+              : `<div style="display:flex; align-items:center; gap:6px;">
+                  <select class="role-select-inline" onchange="changeAllowedUserRole('${key}', '${escapeHtml(u.email)}', this.value)">
+                    <option value="viewer" ${u.role === "viewer" ? "selected" : ""}>Viewer (Chỉ xem)</option>
+                    <option value="editor" ${u.role === "editor" ? "selected" : ""}>Editor (Thêm/Sửa)</option>
+                    <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin (Toàn quyền)</option>
+                  </select>
+                  <button class="btn btn-danger btn-sm" onclick="removeAllowedUser('${key}')">Xóa</button>
+                </div>`
+            }
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.changeAllowedUserRole = async (key, email, newRole) => {
+      try {
+        await update(ref(db, `allowed_users/${key}`), {
+          role: newRole,
+          updatedAt: Date.now()
+        });
+        showToast(`✅ Đã đổi quyền của ${email} thành ${newRole.toUpperCase()}`);
+      } catch (e) {
+        alert("Lỗi khi cập nhật quyền: " + e.message);
+      }
+    };
+
+    window.addAllowedUser = async () => {
+      const email = document.getElementById("newUserEmail").value.trim().toLowerCase();
+      const role = document.getElementById("newUserRole").value;
+      if (!email || !email.includes("@")) return alert("Email không hợp lệ!");
+      await set(ref(db, `allowed_users/${emailToKey(email)}`), {
+        email,
+        role,
+        addedAt: Date.now()
+      });
+      document.getElementById("newUserEmail").value = "";
+      showToast(`✅ Đã cấp quyền ${role.toUpperCase()} cho ${email}`);
+    };
+
+    window.removeAllowedUser = async (key) => {
+      if (!confirm("Thu hồi quyền truy cập của email này?")) return;
+      await remove(ref(db, `allowed_users/${key}`));
+    };
+
+    // ==========================================
+    // IMPORT EXCEL / CSV
+    // ==========================================
+    window.openImportModal = () => {
+      const sel = document.getElementById("importSellerSelect");
+      sel.innerHTML = `<option value="AUTO">✨ Tự động tách Seller theo cột Tab_Goc</option>` +
+        sellersList.map(s => `<option value="${s}">Gán cố định cho Seller: ${s}</option>`).join("");
+      sel.value = "AUTO";
+
+      const sheetSel = document.getElementById("importSheetSelect");
+      sheetSel.innerHTML = `<option value="">-- Chưa tải file --</option>`;
+      sheetSel.disabled = true;
+
+      document.getElementById("excelFileInput").value = "";
+      document.getElementById("importPreviewBox").textContent = "Chưa chọn file nào.";
+      document.getElementById("btnConfirmImport").classList.add("hidden");
+      currentFileBuffer = null;
+      parsedImportRows = [];
+      openModal("importModal");
+    };
+
+    window.handleExcelUpload = () => {
+      const file = document.getElementById("excelFileInput").files[0];
+      if (!file) return;
+
+      const previewBox = document.getElementById("importPreviewBox");
+      previewBox.textContent = "⏳ Đang đọc cấu trúc file...";
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setTimeout(() => {
+          try {
+            currentFileBuffer = e.target.result;
+            const metaWb = XLSX.read(currentFileBuffer, { type: "array", bookSheets: true });
+            const sheetSel = document.getElementById("importSheetSelect");
+            sheetSel.innerHTML = metaWb.SheetNames.map(name =>
+              `<option value="${escapeHtml(name)}">📑 ${escapeHtml(name)}</option>`
+            ).join("");
+            sheetSel.disabled = false;
+
+            const preferred = metaWb.SheetNames.find(n => normalizeText(n).includes("nhat ky"));
+            if (preferred) sheetSel.value = preferred;
+
+            parseSelectedSheet();
+          } catch (err) {
+            previewBox.innerHTML = `❌ Không đọc được file này (${escapeHtml(err.message)}).`;
+          }
+        }, 50);
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    window.parseSelectedSheet = () => {
+      if (!currentFileBuffer) return;
+      const sheetName = document.getElementById("importSheetSelect").value;
+      const sellerMode = document.getElementById("importSellerSelect").value;
+      const previewBox = document.getElementById("importPreviewBox");
+      previewBox.textContent = `⏳ Đang phân tích và lọc các dòng khung mẫu trống...`;
+
+      setTimeout(() => {
+        try {
+          const wb = XLSX.read(currentFileBuffer, {
+            type: "array",
+            sheets: [sheetName],
+            cellStyles: false,
+            cellFormula: false,
+            cellHTML: false
+          });
+          const sheet = wb.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+          const rawHeaders = rows.length > 0 ? Object.keys(rows[0]) : [];
+
+          let skippedEmptyTemplates = 0;
+
+          parsedImportRows = rows.map(r => {
+            const keys = Object.keys(r);
+            const findCol = (patterns, excludeKeys = []) => {
+              const k = keys.find(key => !excludeKeys.includes(key) && patterns.some(p => normalizeText(key).includes(p)));
+              return k ? { key: k, raw: r[k], val: String(r[k]).trim() } : { key: "", raw: "", val: "" };
+            };
+
+            const tabCol = findCol(["tab_goc", "tab goc", "sheet"]);
+            const rawTab = tabCol.val;
+            const detectedSeller = sellerMode === "AUTO"
+              ? (rawTab ? detectSellerFromTab(rawTab) : (selectedSeller !== "ALL" ? selectedSeller : "PVU"))
+              : sellerMode;
+
+            const dateObj = findCol(["ngay", "date", "thoi gian", "created"], [tabCol.key]);
+            const mainMenuObj = findCol(["menu chinh", "main menu", "nhom chuc nang", "danh muc chinh"], [tabCol.key, dateObj.key]);
+            const subMenuObj = findCol(["menu con", "sub menu", "chuc nang con", "danh muc con"], [tabCol.key, dateObj.key, mainMenuObj.key]);
+            const modObj = findCol(["phan he", "module", "chuc nang", "tinh nang", "he thong", "menu"], [tabCol.key, dateObj.key, mainMenuObj.key, subMenuObj.key]);
+
+            const excludeMeta = [tabCol.key, dateObj.key, mainMenuObj.key, subMenuObj.key, modObj.key];
+            const symObj = findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta", "tieu de"], excludeMeta);
+            const solObj = findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly", "ket qua", "noi dung"], [...excludeMeta, symObj.key]);
+            const authorObj = findCol([
+              "ten nv", "ten nhan vien", "nhan vien", "nguoi viet", "nguoi tao", "nguoi thuc hien",
+              "nguoi xu ly", "nguoi log", "nguoi nhap", "nhan su", "support", "agent",
+              "author", "staff", "pic", "creator", "ho ten", "member", "assignee"
+            ], [...excludeMeta, symObj.key, solObj.key]);
+            const contactObj = findCol(["dau moi", "slack", "contact"], [...excludeMeta, authorObj.key]);
+            const docObj = findCol(["tai lieu", "doc", "link"], excludeMeta);
+
+            const parsed9 = parseNineSections(symObj.val) || parseNineSections(solObj.val);
+
+            let fallbackSymptom = parsed9?.symptom || symObj.val;
+            if (!parsed9 && !fallbackSymptom && !solObj.val) {
+              const usedKeys = [...excludeMeta, symObj.key, solObj.key, authorObj.key, contactObj.key, docObj.key];
+              const otherTexts = keys
+                .filter(k => !usedKeys.includes(k) && String(r[k]).trim() !== "")
+                .map(k => `${k}: ${String(r[k]).trim()}`);
+              if (otherTexts.length > 0) {
+                fallbackSymptom = otherTexts.join(" | ");
+              }
+            }
+
+            const itemObj = {
+              seller: detectedSeller,
+              date: formatExcelDate(dateObj.raw),
+              module: parsed9?.system || modObj.val || rawTab || sheetName,
+              mainMenu: mainMenuObj.val,
+              subMenu: subMenuObj.val,
+              author: authorObj.val,
+              symptom: fallbackSymptom,
+              cause: parsed9?.cause || "",
+              rule: parsed9?.rule || "",
+              checkGuide: parsed9?.checkGuide || "",
+              solution: parsed9?.solution || (parsed9 ? "" : solObj.val),
+              rootCause: parsed9?.rootCause || "",
+              tickets: parsed9?.tickets || "",
+              notes: parsed9?.notes || "",
+              contact: contactObj.val,
+              docLink: sanitizeUrl(docObj.val),
+              images: []
+            };
+
+            if (isEmptyTemplateItem(itemObj)) {
+              skippedEmptyTemplates++;
+              return null;
+            }
+            return itemObj;
+          }).filter(x => x !== null && (x.symptom || x.solution || x.checkGuide || x.docLink || x.contact));
+
+          if (parsedImportRows.length === 0) {
+            previewBox.innerHTML = `⚠️ Không tìm thấy dòng dữ liệu hợp lệ (Đã lọc bỏ ${skippedEmptyTemplates} dòng khung mẫu trống).`;
+            document.getElementById("btnConfirmImport").classList.add("hidden");
+            return;
+          }
+
+          const sellerCounts = {};
+          parsedImportRows.forEach(r => {
+            sellerCounts[r.seller] = (sellerCounts[r.seller] || 0) + 1;
+          });
+          const summaryBadges = Object.entries(sellerCounts)
+            .map(([s, count]) => `<span class="badge-seller" style="margin-right:6px;">${s}: ${count} dòng</span>`)
+            .join("");
+
+          const sampleHtml = parsedImportRows.slice(0, 4).map(row => `
+            <tr>
+              <td><span class="badge-seller">${escapeHtml(row.seller)}</span></td>
+              <td>${escapeHtml(row.date || "-")}</td>
+              <td>${escapeHtml(row.module)}</td>
+              <td>${escapeHtml(row.mainMenu || "-")}</td>
+              <td>${escapeHtml(row.subMenu || "-")}</td>
+              <td>${escapeHtml(row.author || "-")}</td>
+              <td>${escapeHtml((row.symptom || "").slice(0, 45))}</td>
+            </tr>
+          `).join("");
+
+          previewBox.innerHTML = `
+            <div style="margin-bottom:6px;">
+              ✅ Hợp lệ: <b>${parsedImportRows.length} dòng</b> (Đã bỏ qua <b>${skippedEmptyTemplates} dòng mẫu trống</b>) — ${summaryBadges}
+            </div>
+            <div style="font-size:11.5px; color:var(--muted); margin-bottom:8px;">Các cột đọc được trong file: <code>${escapeHtml(rawHeaders.join(" | "))}</code></div>
+            <table class="preview-mini-table">
+              <thead><tr><th>Seller</th><th>Ngày</th><th>2. Hệ thống</th><th>Menu chính</th><th>Menu con</th><th>Tên NV</th><th>1. KH báo lỗi</th></tr></thead>
+              <tbody>${sampleHtml}</tbody>
+            </table>
+          `;
+          document.getElementById("btnConfirmImport").classList.remove("hidden");
+        } catch (err) {
+          previewBox.innerHTML = `❌ Lỗi đọc file: ${escapeHtml(err.message)}`;
+        }
+      }, 50);
+    };
+
+    window.confirmImportExcel = async () => {
+      if (!parsedImportRows.length) return;
+
+      const btn = document.getElementById("btnConfirmImport");
+      btn.disabled = true;
+
+      try {
+        const uniqueSellers = [...new Set(parsedImportRows.map(r => r.seller))];
+        const sellerUpdates = {};
+        uniqueSellers.forEach(s => {
+          sellerUpdates[`sellers/${s}`] = { name: s };
+        });
+        await update(ref(db), sellerUpdates);
+
+        const chunkSize = 500;
+        const now = Date.now();
+        for (let i = 0; i < parsedImportRows.length; i += chunkSize) {
+          const chunk = parsedImportRows.slice(i, i + chunkSize);
+          btn.textContent = `⏳ Đang đẩy ${Math.min(i + chunkSize, parsedImportRows.length)}/${parsedImportRows.length} dòng...`;
+
+          const batchUpdates = {};
+          chunk.forEach(row => {
+            const newKey = push(ref(db, "issues")).key;
+            batchUpdates[`issues/${newKey}`] = {
+              ...row,
+              outdated: false,
+              updatedAt: now,
+              updatedBy: currentUser.email
+            };
+          });
+          await update(ref(db), batchUpdates);
+        }
+
+        closeModal("importModal");
+        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng sạch lên Firebase.`);
+      } catch (err) {
+        alert("Lỗi khi đẩy dữ liệu lên Firebase: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🚀 Đẩy toàn bộ dữ liệu lên Firebase";
+      }
+    };
+
+    window.exportToExcel = () => {
+      const data = allIssues.map(x => ({
+        "Seller": x.seller || "PVU",
+        "Ngày": x.date || "",
+        "2. Hệ thống liên quan": x.module || "",
+        "Menu chính": x.mainMenu || "",
+        "Menu con": x.subMenu || "",
+        "Tên nhân viên": x.author || "",
+        "1. KH báo lỗi": x.symptom || "",
+        "3. Nguyên nhân gây ra": x.cause || "",
+        "4. Rule hệ thống áp dụng": x.rule || "",
+        "5. Hdan check lỗi": x.checkGuide || "",
+        "6. Xử lý hiện tại (case by case)": x.solution || "",
+        "7. Xử lý hệ thống triệt để (root cause)": x.rootCause || "",
+        "8. Ticket liên quan": x.tickets || "",
+        "9. Ghi chú": x.notes || "",
+        "Đầu mối": x.contact || "",
+        "Tài liệu": x.docLink || "",
+        "Số lượng ảnh": x.images ? x.images.length : 0,
+        "Trạng thái": x.outdated ? "Rule cũ" : "Đang áp dụng"
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Support_KB");
+      XLSX.writeFile(wb, `Support_Team_Log_${new Date().toISOString().slice(0,10)}.xlsx`);
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
