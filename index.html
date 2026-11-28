@@ -317,7 +317,7 @@
       overflow: hidden;
     }
 
-    /* TAB 2: BẢNG NHẬT KÝ TOÀN BỘ (CÓ BỘ LỌC SẮP XẾP MỚI NHẤT / CŨ NHẤT) */
+    /* TAB 2: BẢNG NHẬT KÝ TOÀN BỘ */
     .log-filter-bar {
       background: var(--surface);
       padding: 12px 16px;
@@ -340,7 +340,7 @@
     }
     table {
       width: 100%;
-      min-width: 1420px;
+      min-width: 1460px;
       table-layout: fixed;
       border-collapse: collapse;
       text-align: left;
@@ -360,7 +360,6 @@
     tbody tr:hover { background: #f8fafc; }
     tbody tr.row-outdated { background: #fffbeb; }
     tbody tr.row-outdated:hover { background: #fef3c7; }
-    /* Gạch ngang chữ toàn bộ dòng nếu dòng đó là Rule cũ bị gạch ngang */
     tbody tr.row-outdated td.strike-row-cell {
       text-decoration: line-through;
       color: #64748b;
@@ -411,7 +410,8 @@
       gap: 4px;
     }
     .doc-link-btn:hover { text-decoration: underline; }
-    .cell-actions { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+    .cell-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+    .cell-actions .btn-sm { justify-content: center; width: 100%; }
 
     /* PHÂN TRANG SỐ 1, 2, 3... & XEM TẤT CẢ */
     .pagination-bar {
@@ -500,6 +500,7 @@
       gap: 8px;
       background: #f8fafc;
       border-radius: 0 0 10px 10px;
+      flex-wrap: wrap;
     }
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
@@ -749,7 +750,7 @@
 
         <div style="margin-bottom: 8px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between;">
           <span id="logResultCount">Đang tải dữ liệu...</span>
-          <span>💡 Các dòng bị gạch ngang chữ trong file Excel sẽ giữ nguyên gạch ngang & gắn nhãn <b>Rule cũ</b></span>
+          <span>💡 Bấm nút <b>🔄 Thành Rule cũ</b> / <b>✅ Thành Rule mới</b> để đổi trạng thái ngay mà không cần mở form</span>
         </div>
 
         <div class="table-wrap">
@@ -757,16 +758,16 @@
             <thead>
               <tr>
                 <th style="width: 5.5%;">Seller</th>
-                <th style="width: 7.5%;">Ngày</th>
-                <th style="width: 9.5%;">2. Hệ thống</th>
-                <th style="width: 9.5%;">Menu chính</th>
-                <th style="width: 9.5%;">Menu con</th>
-                <th style="width: 16%;">1. KH báo lỗi</th>
-                <th style="width: 17.5%;">5-6. Check & Xử lý</th>
-                <th style="width: 8.5%;">Tên nhân viên</th>
-                <th style="width: 6.5%;">Đầu mối</th>
+                <th style="width: 7%;">Ngày</th>
+                <th style="width: 9%;">2. Hệ thống</th>
+                <th style="width: 9%;">Menu chính</th>
+                <th style="width: 9%;">Menu con</th>
+                <th style="width: 15.5%;">1. KH báo lỗi</th>
+                <th style="width: 17%;">5-6. Check & Xử lý</th>
+                <th style="width: 8%;">Tên nhân viên</th>
+                <th style="width: 6%;">Đầu mối</th>
                 <th style="width: 4.5%;">Tài liệu</th>
-                <th style="width: 5.5%;">Thao tác</th>
+                <th style="width: 9.5%;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="tableBody">
@@ -792,6 +793,7 @@
       </div>
       <div class="modal-body" id="detailBody"></div>
       <div class="modal-footer">
+        <button id="detailToggleRuleBtn" class="btn btn-warning hidden" style="margin-right:auto;">🔄 Đổi trạng thái Rule</button>
         <button id="detailEditBtn" class="btn btn-outline hidden">✏️ Chỉnh sửa</button>
         <button id="detailCopyBtn" class="btn btn-primary">📋 Copy trọn bộ 9 mục</button>
       </div>
@@ -812,7 +814,7 @@
         <input type="hidden" id="editId" />
         <div class="form-grid-3">
           <div class="form-group">
-            <label>Seller áp dụng *</label>
+            <label>Seller áp dụng</label>
             <select id="editSeller" class="input-box"></select>
           </div>
           <div class="form-group">
@@ -820,14 +822,14 @@
             <input type="text" id="editDate" class="input-box" placeholder="VD: 28/11/2026" />
           </div>
           <div class="form-group">
-            <label>Tên nhân viên *</label>
+            <label>Tên nhân viên</label>
             <input type="text" id="editAuthor" class="input-box" placeholder="Nhập họ tên nhân viên viết case..." />
           </div>
         </div>
 
         <div class="form-grid-3">
           <div class="form-group">
-            <label>2. Hệ thống liên quan *</label>
+            <label>2. Hệ thống liên quan</label>
             <input type="text" id="editModule" class="input-box" placeholder="VD: WMS, Payment, POS, ERP..." />
           </div>
           <div class="form-group">
@@ -841,7 +843,7 @@
         </div>
 
         <div class="form-group">
-          <label>1. KH báo lỗi (Triệu chứng / Câu hỏi của User) *</label>
+          <label>1. KH báo lỗi (Triệu chứng / Câu hỏi của User)</label>
           <textarea id="editSymptom" class="input-box" placeholder="Mô tả lỗi khách hàng gặp phải..."></textarea>
         </div>
 
@@ -862,7 +864,7 @@
             <textarea id="editCheckGuide" class="input-box input-lg" placeholder="Các bước kiểm tra trên hệ thống / database / log..."></textarea>
           </div>
           <div class="form-group">
-            <label>6. Xử lý hiện tại (Case by case) *</label>
+            <label>6. Xử lý hiện tại (Case by case)</label>
             <textarea id="editSolution" class="input-box input-lg" placeholder="Cách xử lý cho khách hàng ở thời điểm hiện tại..."></textarea>
           </div>
         </div>
@@ -897,8 +899,8 @@
           <div class="form-group">
             <label>Trạng thái Rule</label>
             <select id="editOutdated" class="input-box">
-              <option value="false">Đang áp dụng (Chuẩn)</option>
-              <option value="true">Rule cũ / Đã thay đổi</option>
+              <option value="false">✅ Đang áp dụng (Rule mới)</option>
+              <option value="true">⚠️ Rule cũ / Đã thay đổi</option>
             </select>
           </div>
         </div>
@@ -955,7 +957,6 @@
           <div id="adminUserList" style="display:flex; flex-direction:column; gap:6px;"></div>
         </div>
 
-        <!-- VÙNG NGUY HIỂM: CHỈ ADMIN MỚI THẤY VÀ THAO TÁC ĐƯỢC -->
         <div id="adminDangerZone" class="danger-zone-box hidden">
           <h4>⚠️ 3. Reset & Xóa toàn bộ dữ liệu để Import lại (Chỉ dành cho Admin)</h4>
           <p style="font-size:12.5px; color:#7f1d1d; margin-bottom:10px;">
@@ -1100,7 +1101,6 @@
       return s.replace(/[),.;]+$/, "");
     }
 
-    // CHUYỂN ĐỔI NGÀY EXCEL (KỂ CẢ SỐ SERI NHƯ 44652) SANG DD/MM/YYYY
     function formatExcelDate(val) {
       if (val === null || val === undefined || val === "") return "";
       const num = typeof val === "number" ? val : (/^\d{5}$/.test(String(val).trim()) ? Number(val) : NaN);
@@ -1116,7 +1116,6 @@
       return String(val).trim();
     }
 
-    // CHUYỂN CHUỖI NGÀY DD/MM/YYYY SANG TIMESTAMP ĐỂ SẮP XẾP MỚI NHẤT / CŨ NHẤT CHÍNH XÁC
     function parseDateToTimestamp(dateStr, fallbackTs = 0) {
       const s = String(dateStr || "").trim();
       const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
@@ -1135,7 +1134,6 @@
       return fallbackTs;
     }
 
-    // HIỂN THỊ GẠCH NGANG CHO ĐOẠN VĂN BẢN CÓ ĐÁNH DẤU ~~...~~
     function renderFormattedText(text, highlightQuery = "") {
       let safe = escapeHtml(text || "");
       safe = safe.replace(/~~([^~]+)~~/g, '<del class="strike-text">$1</del>');
@@ -1149,7 +1147,6 @@
       return safe;
     }
 
-    // PHÂN TÍCH ĐỊNH DẠNG GẠCH NGANG (STRIKETHROUGH) TỪ Ô EXCEL
     function inspectCellStrikeAndLink(cell) {
       if (!cell) return { text: "", fullStrike: false, hasPartialStrike: false, link: "" };
 
@@ -1404,6 +1401,23 @@
       });
     }
 
+    // ĐỔI TRẠNG THÁI RULE MỚI / RULE CŨ NHANH 1-CLICK (KHÔNG CẦN NHẬP LẠI NỘI DUNG)
+    window.quickToggleOutdated = async (id) => {
+      const item = allIssues.find(x => x.id === id);
+      if (!item) return;
+      const nextState = !(item.outdated === true || item.outdated === "true");
+      try {
+        await update(ref(db, `issues/${id}`), {
+          outdated: nextState,
+          updatedAt: Date.now(),
+          updatedBy: currentUser.email
+        });
+        showToast(nextState ? "⚠️ Đã chuyển sang Rule cũ (Gạch ngang)" : "✅ Đã khôi phục thành Rule mới (Đang áp dụng)");
+      } catch (e) {
+        alert("Lỗi cập nhật trạng thái: " + e.message);
+      }
+    };
+
     window.switchMainTab = (tab) => {
       activeMainTab = tab;
       document.getElementById("tabBtnQuick").classList.toggle("active", tab === "quick");
@@ -1569,7 +1583,6 @@
       return result;
     }
 
-    // XÓA TOÀN BỘ DỮ LIỆU ĐỂ IMPORT LẠI (CHỈ GIỚI HẠN QUYỀN ADMIN)
     window.resetAllIssuesDatabase = async () => {
       if (currentRole !== "admin") {
         alert("⛔ Từ chối truy cập: Chỉ tài khoản có quyền ADMIN mới được thực hiện thao tác này!");
@@ -1845,9 +1858,10 @@
                 ${item.author ? `<span class="author-badge">👤 ${escapeHtml(item.author)}</span>` : ""}
                 ${imgCount > 0 ? `<span class="img-count-badge">🖼️ ${imgCount} ảnh</span>` : ""}
               </div>
-              <div style="display:flex; gap:6px;" onclick="event.stopPropagation()">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;" onclick="event.stopPropagation()">
                 ${item.docLink ? `<a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">📄 Tài liệu</a>` : ""}
                 <button class="btn btn-outline btn-sm" onclick="copySolution('${item.id}')">📋 Copy xử lý</button>
+                ${canEdit ? `<button class="btn btn-warning btn-sm" onclick="quickToggleOutdated('${item.id}')">${isOutdated ? '✅ Thành Rule mới' : '🔄 Thành Rule cũ'}</button>` : ""}
                 ${canEdit ? `<button class="btn btn-outline btn-sm" onclick="openEditModal('${item.id}')">✏️ Chỉnh sửa</button>` : ""}
               </div>
             </div>
@@ -1866,7 +1880,7 @@
     };
 
     // ==========================================
-    // TAB 2: XEM NHẬT KÝ TOÀN BỘ (CÓ SẮP XẾP MỚI NHẤT / CŨ NHẤT)
+    // TAB 2: XEM NHẬT KÝ TOÀN BỘ
     // ==========================================
     window.debouncedLogSearch = () => {
       clearTimeout(logTimer);
@@ -1941,7 +1955,6 @@
         return q.split(/\s+/).every(word => item._normAll.includes(word));
       });
 
-      // Sắp xếp Case mới nhất / Case cũ nhất theo Ngày ghi nhận & Thứ tự cập nhật
       filtered.sort((a, b) => {
         const diff = (a._sortTs || 0) - (b._sortTs || 0);
         if (diff !== 0) {
@@ -2001,6 +2014,7 @@
             </td>
             <td class="cell-actions" onclick="event.stopPropagation()">
               <button class="btn btn-outline btn-sm" onclick="copySolution('${item.id}')">📋 Copy</button>
+              ${canEdit ? `<button class="btn btn-warning btn-sm" onclick="quickToggleOutdated('${item.id}')">${isOutdated ? '✅ Rule mới' : '🔄 Rule cũ'}</button>` : ""}
               ${canEdit ? `<button class="btn btn-outline btn-sm" onclick="openEditModal('${item.id}')">✏️ Chỉnh sửa</button>` : ""}
             </td>
           </tr>
@@ -2108,11 +2122,21 @@
 
       document.getElementById("detailCopyBtn").onclick = () => copySolution(id);
       const editBtn = document.getElementById("detailEditBtn");
+      const toggleBtn = document.getElementById("detailToggleRuleBtn");
+
       if (currentRole === "admin" || currentRole === "editor") {
         editBtn.classList.remove("hidden");
         editBtn.onclick = () => { closeModal("detailModal"); openEditModal(id); };
+
+        toggleBtn.classList.remove("hidden");
+        toggleBtn.textContent = isOutdated ? "✅ Khôi phục thành Rule mới" : "🔄 Chuyển thành Rule cũ";
+        toggleBtn.onclick = async () => {
+          await quickToggleOutdated(id);
+          openDetailModal(id); // Cập nhật lại trạng thái ngay trong modal đang mở
+        };
       } else {
         editBtn.classList.add("hidden");
+        toggleBtn.classList.add("hidden");
       }
       openModal("detailModal");
     };
@@ -2202,8 +2226,9 @@
         updatedBy: currentUser.email
       };
 
-      if (!payload.module || !payload.symptom) {
-        alert("Vui lòng nhập ít nhất Hệ thống liên quan và KH báo lỗi!");
+      // Chỉ yêu cầu nhập nội dung khi tạo case mới hoàn toàn; khi chỉnh sửa case cũ cho phép lưu ngay kể cả khi chỉ đổi trạng thái Rule mới/cũ
+      if (!id && !payload.symptom && !payload.solution && !payload.checkGuide) {
+        alert("Vui lòng nhập ít nhất nội dung lỗi hoặc cách xử lý cho case mới!");
         return;
       }
 
