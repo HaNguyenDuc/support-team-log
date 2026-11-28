@@ -232,7 +232,7 @@
       background: var(--surface);
       border-radius: 10px;
       width: 100%;
-      max-width: 760px;
+      max-width: 800px;
       max-height: 90vh;
       display: flex;
       flex-direction: column;
@@ -321,7 +321,7 @@
       </div>
       <div class="header-actions">
         <button id="btnAdminPanel" class="btn btn-dark-outline hidden" onclick="openAdminModal()">⚙️ Quản lý Seller & Thành viên</button>
-        <button id="btnImportExcel" class="btn btn-dark-outline hidden" onclick="openImportModal()">📥 Import Excel</button>
+        <button id="btnImportExcel" class="btn btn-dark-outline hidden" onclick="openImportModal()">📥 Import Excel / CSV</button>
         <button class="btn btn-dark-outline" onclick="exportToExcel()">📤 Export Excel</button>
         <div class="user-pill">
           <span id="userEmailDisplay">...</span>
@@ -360,7 +360,7 @@
         <table>
           <thead>
             <tr>
-              <th style="width: 90px;">Seller</th>
+              <th style="width: 95px;">Seller</th>
               <th style="width: 190px;">Phân hệ / Menu</th>
               <th style="width: 230px;">Triệu chứng / Vấn đề</th>
               <th>Tóm tắt cách xử lý</th>
@@ -484,7 +484,7 @@
     </div>
   </div>
 
-  <!-- MODAL 4: IMPORT EXCEL / CSV (TỐI ƯU RAM CHO FILE LỚN) -->
+  <!-- MODAL 4: IMPORT EXCEL / CSV (HỖ TRỢ TỰ ĐỘNG NHẬN DIỆN TAB_GOC) -->
   <div id="importModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('importModal')">
     <div class="modal">
       <div class="modal-header">
@@ -493,12 +493,12 @@
       </div>
       <div class="modal-body">
         <p style="font-size:13px; color:var(--muted);">
-          Hệ thống chỉ giải nén đúng <b>Tab (Sheet)</b> bạn chọn để tránh treo trình duyệt. (Mẹo: Nếu file Excel quá nặng trên 5MB, hãy lưu riêng tab cần import sang định dạng <b>.csv</b> rồi tải lên sẽ chạy tức thì).
+          Nếu tải lên file <b>All_Tabs_Clean.csv</b> (đã gộp từ PowerShell có cột <code>Tab_Goc</code>), hệ thống sẽ <b>tự động phân chia đúng Seller theo tên từng tab</b> và đẩy toàn bộ lên trong 1 lần!
         </p>
         <div class="form-grid-3">
           <div class="form-group">
-            <label>1. Chọn file (.xlsx, .xls, .csv) *</label>
-            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="input-box" onchange="handleExcelUpload()" />
+            <label>1. Chọn file (.csv, .xlsx, .xls) *</label>
+            <input type="file" id="excelFileInput" accept=".csv,.xlsx,.xls" class="input-box" onchange="handleExcelUpload()" />
           </div>
           <div class="form-group">
             <label>2. Chọn Tab (Sheet) *</label>
@@ -507,8 +507,8 @@
             </select>
           </div>
           <div class="form-group">
-            <label>3. Gắn cho Seller nào? *</label>
-            <select id="importSellerSelect" class="input-box"></select>
+            <label>3. Chế độ gán Seller *</label>
+            <select id="importSellerSelect" class="input-box" onchange="parseSelectedSheet()"></select>
           </div>
         </div>
         <div id="importPreviewBox" style="background:#f8fafc; padding:12px; border-radius:6px; border:1px solid var(--border); font-size:13px; overflow-x:auto;">
@@ -517,7 +517,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="closeModal('importModal')">Đóng</button>
-        <button id="btnConfirmImport" class="btn btn-success hidden" onclick="confirmImportExcel()">🚀 Đẩy dữ liệu Tab này lên Firebase</button>
+        <button id="btnConfirmImport" class="btn btn-success hidden" onclick="confirmImportExcel()">🚀 Đẩy toàn bộ dữ liệu lên Firebase</button>
       </div>
     </div>
   </div>
@@ -560,7 +560,7 @@
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.style.display = "block";
-      setTimeout(() => { t.style.display = "none"; }, 2800);
+      setTimeout(() => { t.style.display = "none"; }, 3200);
     };
 
     window.openModal = (id) => document.getElementById(id).classList.add("open");
@@ -696,6 +696,16 @@
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/đ/g, "d");
+    }
+
+    // Tự động suy luận mã Seller từ tên Tab gốc (Tab_Goc)
+    function detectSellerFromTab(tabName) {
+      const norm = normalizeText(tabName);
+      if (norm.includes("pvu")) return "PVU";
+      if (norm.includes("tekshop") || norm.includes("acare")) return "TEKSHOP";
+      if (norm.includes("taka")) return "TAKA";
+      // Nếu tab thuộc nhóm tài liệu chung (Golive, Cấu hình, Tools...)
+      return "CHUNG";
     }
 
     window.renderTable = () => {
@@ -921,11 +931,12 @@
       await remove(ref(db, `allowed_users/${key}`));
     };
 
-    // IMPORT EXCEL TỐI ƯU RAM (CHỈ ĐỌC MỤC LỤC TAB TRƯỚC)
+    // IMPORT EXCEL / CSV GỘP (TỰ ĐỘNG NHẬN DIỆN TAB_GOC)
     window.openImportModal = () => {
       const sel = document.getElementById("importSellerSelect");
-      sel.innerHTML = sellersList.map(s => `<option value="${s}">${s}</option>`).join("");
-      sel.value = selectedSeller !== "ALL" ? selectedSeller : (sellersList[0] || "PVU");
+      sel.innerHTML = `<option value="AUTO">✨ Tự động tách Seller theo cột Tab_Goc</option>` +
+        sellersList.map(s => `<option value="${s}">Gán cố định cho Seller: ${s}</option>`).join("");
+      sel.value = "AUTO";
 
       const sheetSel = document.getElementById("importSheetSelect");
       sheetSel.innerHTML = `<option value="">-- Chưa tải file --</option>`;
@@ -944,14 +955,13 @@
       if (!file) return;
 
       const previewBox = document.getElementById("importPreviewBox");
-      previewBox.textContent = "⏳ Đang quét danh sách các Tab trong file...";
+      previewBox.textContent = "⏳ Đang đọc cấu trúc file...";
 
       const reader = new FileReader();
       reader.onload = (e) => {
         setTimeout(() => {
           try {
             currentFileBuffer = e.target.result;
-            // Chỉ đọc danh sách tên sheet (bookSheets: true) -> cực nhẹ RAM, không treo trình duyệt
             const metaWb = XLSX.read(currentFileBuffer, { type: "array", bookSheets: true });
             const sheetSel = document.getElementById("importSheetSelect");
             sheetSel.innerHTML = metaWb.SheetNames.map(name =>
@@ -964,7 +974,7 @@
 
             parseSelectedSheet();
           } catch (err) {
-            previewBox.innerHTML = `❌ Không đọc được file này (${escapeHtml(err.message)}). Hãy thử lưu tab cần import sang file <b>.csv</b> rồi tải lại.`;
+            previewBox.innerHTML = `❌ Không đọc được file này (${escapeHtml(err.message)}).`;
           }
         }, 50);
       };
@@ -974,12 +984,12 @@
     window.parseSelectedSheet = () => {
       if (!currentFileBuffer) return;
       const sheetName = document.getElementById("importSheetSelect").value;
+      const sellerMode = document.getElementById("importSellerSelect").value;
       const previewBox = document.getElementById("importPreviewBox");
-      previewBox.textContent = `⏳ Đang trích xuất dữ liệu từ tab "${sheetName}"...`;
+      previewBox.textContent = `⏳ Đang phân tích dữ liệu...`;
 
       setTimeout(() => {
         try {
-          // Chỉ giải nén duy nhất 1 sheet được chọn và bỏ qua toàn bộ style/công thức nặng
           const wb = XLSX.read(currentFileBuffer, {
             type: "array",
             sheets: [sheetName],
@@ -996,8 +1006,18 @@
               const k = keys.find(key => patterns.some(p => normalizeText(key).includes(p)));
               return k ? String(r[k]).trim() : "";
             };
+
+            const rawTab = findCol(["tab_goc", "tab goc", "sheet"]);
+            const detectedSeller = sellerMode === "AUTO"
+              ? (rawTab ? detectSellerFromTab(rawTab) : (selectedSeller !== "ALL" ? selectedSeller : "PVU"))
+              : sellerMode;
+
+            // Nếu cột phân hệ trống, dùng luôn tên Tab gốc làm phân hệ cho dễ lọc
+            const modVal = findCol(["phan he", "menu", "module", "chuc nang", "tinh nang"]) || rawTab || sheetName;
+
             return {
-              module: findCol(["phan he", "menu", "module", "chuc nang", "tinh nang"]) || sheetName,
+              seller: detectedSeller,
+              module: modVal,
               symptom: findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta", "noi dung"]),
               solution: findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly", "ket qua"]),
               contact: findCol(["dau moi", "slack", "nguoi", "contact", "pic"]),
@@ -1007,63 +1027,85 @@
           }).filter(x => x.symptom || x.solution);
 
           if (parsedImportRows.length === 0) {
-            previewBox.innerHTML = `⚠️ Tab <b>${escapeHtml(sheetName)}</b> không tìm thấy dòng dữ liệu hợp lệ (hoặc tên cột chưa khớp).`;
+            previewBox.innerHTML = `⚠️ Không tìm thấy dòng dữ liệu hợp lệ.`;
             document.getElementById("btnConfirmImport").classList.add("hidden");
             return;
           }
 
-          const sampleHtml = parsedImportRows.slice(0, 3).map(row => `
+          // Thống kê số lượng từng Seller nhận diện được
+          const sellerCounts = {};
+          parsedImportRows.forEach(r => {
+            sellerCounts[r.seller] = (sellerCounts[r.seller] || 0) + 1;
+          });
+          const summaryBadges = Object.entries(sellerCounts)
+            .map(([s, count]) => `<span class="badge-seller" style="margin-right:6px;">${s}: ${count} dòng</span>`)
+            .join("");
+
+          const sampleHtml = parsedImportRows.slice(0, 4).map(row => `
             <tr>
+              <td><span class="badge-seller">${escapeHtml(row.seller)}</span></td>
               <td>${escapeHtml(row.module)}</td>
               <td>${escapeHtml(row.symptom)}</td>
-              <td>${escapeHtml((row.solution || "").slice(0, 90))}${row.solution.length > 90 ? "..." : ""}</td>
+              <td>${escapeHtml((row.solution || "").slice(0, 80))}${row.solution.length > 80 ? "..." : ""}</td>
             </tr>
           `).join("");
 
           previewBox.innerHTML = `
-            <div>✅ Tìm thấy <b>${parsedImportRows.length} dòng hợp lệ</b> trong tab <b>"${escapeHtml(sheetName)}"</b> (Xem trước 3 dòng đầu):</div>
+            <div style="margin-bottom:8px;">✅ Tìm thấy tổng cộng <b>${parsedImportRows.length} dòng hợp lệ</b>: ${summaryBadges}</div>
             <table class="preview-mini-table">
-              <thead><tr><th>Phân hệ</th><th>Triệu chứng / Vấn đề</th><th>Cách xử lý</th></tr></thead>
+              <thead><tr><th>Seller (Tự nhận diện)</th><th>Phân hệ / Tab</th><th>Triệu chứng / Vấn đề</th><th>Cách xử lý</th></tr></thead>
               <tbody>${sampleHtml}</tbody>
             </table>
           `;
           document.getElementById("btnConfirmImport").classList.remove("hidden");
         } catch (err) {
-          previewBox.innerHTML = `❌ Tab này quá nặng khiến trình duyệt hết bộ nhớ. Hãy mở Excel, chọn <b>File > Save As > CSV UTF-8 (*.csv)</b> cho tab này rồi tải file .csv lên.`;
+          previewBox.innerHTML = `❌ Lỗi đọc file: ${escapeHtml(err.message)}`;
         }
       }, 50);
     };
 
     window.confirmImportExcel = async () => {
-      const seller = document.getElementById("importSellerSelect").value;
-      const sheetName = document.getElementById("importSheetSelect").value;
       if (!parsedImportRows.length) return;
 
       const btn = document.getElementById("btnConfirmImport");
       btn.disabled = true;
-      btn.textContent = "⏳ Đang đẩy lên Firebase...";
 
       try {
-        // Đẩy toàn bộ theo lô (batch update) trong 1 lần gọi duy nhất -> cực nhanh
-        const batchUpdates = {};
-        const now = Date.now();
-        parsedImportRows.forEach(row => {
-          const newKey = push(ref(db, "issues")).key;
-          batchUpdates[`issues/${newKey}`] = {
-            ...row,
-            seller,
-            outdated: false,
-            updatedAt: now,
-            updatedBy: currentUser.email
-          };
+        // 1. Tự động đăng ký các Seller mới phát hiện được vào danh sách chung
+        const uniqueSellers = [...new Set(parsedImportRows.map(r => r.seller))];
+        const sellerUpdates = {};
+        uniqueSellers.forEach(s => {
+          sellerUpdates[`sellers/${s}`] = { name: s };
         });
-        await update(ref(db), batchUpdates);
-        showToast(`🚀 Đã import xong ${parsedImportRows.length} dòng từ tab "${sheetName}" vào Seller ${seller}!`);
+        await update(ref(db), sellerUpdates);
+
+        // 2. Chia nhỏ thành từng lô 500 dòng để đẩy mượt lên Firebase
+        const chunkSize = 500;
+        const now = Date.now();
+        for (let i = 0; i < parsedImportRows.length; i += chunkSize) {
+          const chunk = parsedImportRows.slice(i, i + chunkSize);
+          btn.textContent = `⏳ Đang đẩy ${Math.min(i + chunkSize, parsedImportRows.length)}/${parsedImportRows.length} dòng...`;
+
+          const batchUpdates = {};
+          chunk.forEach(row => {
+            const newKey = push(ref(db, "issues")).key;
+            batchUpdates[`issues/${newKey}`] = {
+              ...row,
+              outdated: false,
+              updatedAt: now,
+              updatedBy: currentUser.email
+            };
+          });
+          await update(ref(db), batchUpdates);
+        }
+
+        closeModal("importModal");
+        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng vào ${uniqueSellers.length} nhóm Seller.`);
       } catch (err) {
         alert("Lỗi khi đẩy dữ liệu lên Firebase: " + err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = "🚀 Đẩy dữ liệu Tab này lên Firebase";
+        btn.textContent = "🚀 Đẩy toàn bộ dữ liệu lên Firebase";
       }
     };
 
