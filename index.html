@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e293b" />
+  <title>Support Team Log — Tra cứu Nghiệp vụ & Case Nội bộ</title>
+  <!-- PWA Manifest nhúng trực tiếp để cài thành Desktop App không cần file rời -->
+  <link rel="manifest" href='data:application/manifest+json,{"name":"Support Team Log","short_name":"Team Log","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#1e293b","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%232563eb%22/><text x=%2250%22 y=%2268%22 font-size=%2255%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22 font-weight=%22bold%22>KB</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
+  <!-- Thư viện đọc/xuất Excel SheetJS nhẹ từ CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --dark: #0f172a;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    button, input, select, textarea { font-family: inherit; font-size: 13.5px; }
+    button { cursor: pointer; border: none; border-radius: 6px; transition: 0.15s; }
+
+    /* Màn hình đăng nhập & Chờ duyệt */
+    .center-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-card {
+      background: var(--surface);
+      padding: 36px 32px;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .auth-card h1 { font-size: 20px; color: var(--dark); margin-bottom: 8px; }
+    .auth-card p { color: var(--muted); margin-bottom: 24px; font-size: 13.5px; }
+    .btn-google {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 16px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .btn-google:hover { background: var(--primary-hover); }
+
+    /* Header chính */
+    header {
+      background: var(--dark);
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .brand-badge { background: var(--primary); padding: 3px 8px; border-radius: 5px; font-size: 12px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .user-pill {
+      background: rgba(255,255,255,0.1);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .role-tag {
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    /* Các nút chuẩn */
+    .btn { padding: 7px 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { opacity: 0.9; }
+    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-dark-outline { background: rgba(255,255,255,0.12); color: #fff; }
+    .btn-dark-outline:hover { background: rgba(255,255,255,0.2); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
+
+    /* Thanh Seller Switcher + Tìm kiếm */
+    .container { max-width: 1440px; margin: 0 auto; padding: 16px 20px; }
+    .toolbar {
+      background: var(--surface);
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .seller-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .seller-label { font-weight: 600; color: var(--muted); font-size: 12.5px; text-transform: uppercase; margin-right: 4px; }
+    .seller-chip {
+      padding: 5px 12px;
+      border-radius: 20px;
+      background: #f1f5f9;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+      border: 1px solid transparent;
+    }
+    .seller-chip:hover { background: #e2e8f0; }
+    .seller-chip.active {
+      background: #dbeafe;
+      color: var(--primary);
+      border-color: #93c5fd;
+    }
+    .search-row {
+      display: grid;
+      grid-template-columns: 1fr 220px 180px auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 900px) { .search-row { grid-template-columns: 1fr; } }
+    .input-box {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      outline: none;
+      background: #fff;
+    }
+    .input-box:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.12); }
+
+    /* Bảng dữ liệu (Table View) */
+    .table-wrap {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    thead th {
+      background: #f8fafc;
+      padding: 10px 12px;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr { border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.1s; }
+    tbody tr:hover { background: #f8fafc; }
+    tbody td { padding: 10px 12px; vertical-align: top; }
+    .badge-seller {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #3730a3;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11.5px;
+    }
+    .badge-old {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin-left: 4px;
+    }
+    .cell-module { font-weight: 600; color: var(--dark); min-width: 150px; }
+    .cell-symptom { font-weight: 500; color: #0f172a; min-width: 190px; }
+    .cell-solution {
+      color: #334155;
+      max-width: 420px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .cell-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+    .cell-actions { white-space: nowrap; display: flex; gap: 5px; }
+
+    /* Modal (Cửa sổ nổi) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 35px rgba(0,0,0,0.2);
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h3 { font-size: 16px; color: var(--dark); }
+    .modal-body { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: #f8fafc;
+      border-radius: 0 0 10px 10px;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group label { display: block; font-weight: 600; font-size: 12.5px; margin-bottom: 4px; color: var(--text); }
+    textarea.input-box { min-height: 110px; resize: vertical; }
+
+    .detail-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      font-size: 14px;
+      color: #0f172a;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--dark);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 200;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
+  <div id="loginScreen" class="center-screen">
+    <div class="auth-card">
+      <h1>Support Team Log</h1>
+      <p>Hệ thống tra cứu nghiệp vụ, phân hệ & đầu mối xử lý nội bộ theo từng Seller.</p>
+      <button id="btnGoogleLogin" class="btn-google">
+        <span>🔐 Đăng nhập bằng tài khoản Google</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. MÀN HÌNH CHỜ CẤP QUYỀN -->
+  <div id="unauthorizedScreen" class="center-screen hidden">
+    <div class="auth-card">
+      <h1>Tài khoản chưa được cấp quyền</h1>
+      <p id="unauthEmailText">Email của bạn chưa nằm trong danh sách thành viên nội bộ. Vui lòng gửi email này cho Admin team để mở quyền truy cập.</p>
+      <button onclick="logout()" class="btn btn-outline">Đăng xuất / Đổi tài khoản</button>
+    </div>
+  </div>
+
+  <!-- 3. GIAO DIỆN CHÍNH -->
+  <div id="appScreen" class="hidden">
+    <header>
+      <div class="brand">
+        <span class="brand-badge">KB</span>
+        <span>Support Team Log</span>
+      </div>
+      <div class="header-actions">
+        <button id="btnAdminPanel" class="btn btn-dark-outline hidden" onclick="openAdminModal()">⚙️ Quản lý Seller & Thành viên</button>
+        <button id="btnImportExcel" class="btn btn-dark-outline hidden" onclick="openImportModal()">📥 Import Excel</button>
+        <button class="btn btn-dark-outline" onclick="exportToExcel()">📤 Export Excel</button>
+        <div class="user-pill">
+          <span id="userEmailDisplay">...</span>
+          <span id="userRoleDisplay" class="role-tag">VIEWER</span>
+        </div>
+        <button class="btn btn-dark-outline btn-sm" onclick="logout()">Thoát</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- Thanh chọn Seller & Bộ lọc -->
+      <div class="toolbar">
+        <div class="seller-bar" id="sellerBar">
+          <span class="seller-label">Seller:</span>
+          <!-- Render động các nút Seller -->
+        </div>
+
+        <div class="search-row">
+          <input type="text" id="searchInput" class="input-box" placeholder="🔍 Gõ từ khóa triệu chứng, mã lỗi, phân hệ, cách xử lý (có dấu hoặc không dấu)..." oninput="renderTable()" />
+          <select id="moduleFilter" class="input-box" onchange="renderTable()">
+            <option value="">-- Tất cả Phân hệ --</option>
+          </select>
+          <select id="statusFilter" class="input-box" onchange="renderTable()">
+            <option value="active">Chỉ hiện Rule đang áp dụng</option>
+            <option value="all">Tất cả (gồm Rule cũ)</option>
+            <option value="outdated">Chỉ hiện Rule cũ / Lỗi thời</option>
+          </select>
+          <button id="btnAddNew" class="btn btn-primary hidden" onclick="openEditModal()">+ Thêm Case mới</button>
+        </div>
+      </div>
+
+      <!-- Thống kê nhanh -->
+      <div style="margin-bottom: 8px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between;">
+        <span id="resultCount">Đang tải dữ liệu...</span>
+        <span>💡 Mẹo: Bấm vào bất kỳ dòng nào để xem chi tiết từng bước & Copy nhanh</span>
+      </div>
+
+      <!-- Bảng dữ liệu -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 85px;">Seller</th>
+              <th style="width: 190px;">Phân hệ / Menu</th>
+              <th style="width: 230px;">Triệu chứng / Vấn đề</th>
+              <th>Tóm tắt cách xử lý</th>
+              <th style="width: 150px;">Đầu mối / Link</th>
+              <th style="width: 110px;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr><td colspan="6" style="text-align:center; padding: 24px; color: var(--muted);">Đang đồng bộ dữ liệu từ Firebase...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: XEM CHI TIẾT CASE -->
+  <div id="detailModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('detailModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="detailTitle">Chi tiết xử lý</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('detailModal')">✕ Đóng</button>
+      </div>
+      <div class="modal-body" id="detailBody"></div>
+      <div class="modal-footer">
+        <button id="detailEditBtn" class="btn btn-outline hidden">✏️ Chỉnh sửa</button>
+        <button id="detailCopyBtn" class="btn btn-primary">📋 Copy nội dung xử lý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: THÊM / SỬA CASE -->
+  <div id="editModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('editModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="editModalTitle">Thêm Case / Nghiệp vụ mới</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('editModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editId" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Seller áp dụng *</label>
+            <select id="editSeller" class="input-box"></select>
+          </div>
+          <div class="form-group">
+            <label>Phân hệ / Menu (VD: Bán hàng › Đơn hàng) *</label>
+            <input type="text" id="editModule" class="input-box" placeholder="Nhập tên phân hệ..." />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Triệu chứng / Câu hỏi của User *</label>
+          <input type="text" id="editSymptom" class="input-box" placeholder="VD: Đơn hàng đã thanh toán nhưng chưa trừ tồn kho..." />
+        </div>
+        <div class="form-group">
+          <label>Cách xử lý chi tiết (Hỗ trợ xuống dòng từng bước) *</label>
+          <textarea id="editSolution" class="input-box" placeholder="Bước 1: ...&#10;Bước 2: ..."></textarea>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Đầu mối Slack / Người phụ trách</label>
+            <input type="text" id="editContact" class="input-box" placeholder="VD: @nguyen.van.a (Team ERP)" />
+          </div>
+          <div class="form-group">
+            <label>Trạng thái Rule</label>
+            <select id="editOutdated" class="input-box">
+              <option value="false">Đang áp dụng (Chuẩn)</option>
+              <option value="true">Rule cũ / Đã thay đổi</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Link Tài liệu hướng dẫn (Google Docs/Sheet/Notion)</label>
+            <input type="url" id="editDocLink" class="input-box" placeholder="https://..." />
+          </div>
+          <div class="form-group">
+            <label>Link Hình ảnh / Video minh họa</label>
+            <input type="url" id="editMediaLink" class="input-box" placeholder="https://..." />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnDeleteIssue" class="btn btn-danger hidden" style="margin-right:auto;" onclick="deleteCurrentIssue()">🗑️ Xóa case này</button>
+        <button class="btn btn-outline" onclick="closeModal('editModal')">Hủy</button>
+        <button class="btn btn-primary" onclick="saveIssue()">💾 Lưu dữ liệu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: QUẢN LÝ SELLER & THÀNH VIÊN (ADMIN) -->
+  <div id="adminModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('adminModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>⚙️ Quản trị Seller & Phân quyền Thành viên</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('adminModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="border-bottom:1px solid var(--border); padding-bottom:14px;">
+          <h4 style="margin-bottom:8px;">1. Danh sách Seller hỗ trợ</h4>
+          <div style="display:flex; gap:8px; margin-bottom:10px;">
+            <input type="text" id="newSellerInput" class="input-box" placeholder="Nhập mã/tên Seller mới (VD: PVU, Seller B...)" />
+            <button class="btn btn-primary" onclick="addSeller()">+ Thêm Seller</button>
+          </div>
+          <div id="adminSellerList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+        </div>
+
+        <div>
+          <h4 style="margin-bottom:8px;">2. Danh sách Email được phép truy cập</h4>
+          <div style="display:grid; grid-template-columns: 1fr 140px auto; gap:8px; margin-bottom:10px;">
+            <input type="email" id="newUserEmail" class="input-box" placeholder="email.dongnghiep@congty.com" />
+            <select id="newUserRole" class="input-box">
+              <option value="viewer">Viewer (Chỉ xem)</option>
+              <option value="editor">Editor (Thêm/Sửa)</option>
+              <option value="admin">Admin (Toàn quyền)</option>
+            </select>
+            <button class="btn btn-primary" onclick="addAllowedUser()">+ Cấp quyền</button>
+          </div>
+          <div id="adminUserList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: IMPORT EXCEL / CSV -->
+  <div id="importModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('importModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📥 Import dữ liệu từ file Excel / CSV</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeModal('importModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:var(--muted);">
+          File Excel nên có các cột tiêu đề (không bắt buộc đúng chính xác 100%, hệ thống tự nhận diện):
+          <b>Phân hệ</b>, <b>Triệu chứng</b>, <b>Cách xử lý</b>, <b>Đầu mối</b>, <b>Link tài liệu</b>, <b>Link ảnh</b>.
+        </p>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Gắn toàn bộ file này cho Seller nào? *</label>
+            <select id="importSellerSelect" class="input-box"></select>
+          </div>
+          <div class="form-group">
+            <label>Chọn file (.xlsx, .xls, .csv) *</label>
+            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="input-box" onchange="previewExcelFile()" />
+          </div>
+        </div>
+        <div id="importPreviewBox" style="background:#f8fafc; padding:12px; border-radius:6px; border:1px solid var(--border); font-size:13px;">
+          Chưa chọn file nào.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('importModal')">Đóng</button>
+        <button id="btnConfirmImport" class="btn btn-success hidden" onclick="confirmImportExcel()">🚀 Đẩy dữ liệu lên Firebase</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- FIREBASE SDK & LOGIC -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getDatabase, ref, onValue, push, set, update, remove, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyANynvK75RwBE-2vH0GB6WsvSYcG8C8Ewg",
+      authDomain: "support-team-log.firebaseapp.com",
+      databaseURL: "https://support-team-log-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "support-team-log",
+      storageBucket: "support-team-log.firebasestorage.app",
+      messagingSenderId: "298755969272",
+      appId: "1:298755969272:web:d8718e217bcc0ea627ab0d"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const provider = new GoogleAuthProvider();
+
+    let currentUser = null;
+    let currentRole = null;
+    let allIssues = [];
+    let sellersList = ["PVU"];
+    let selectedSeller = localStorage.getItem("kb_selected_seller") || "PVU";
+    let allowedUsersMap = {};
+    let parsedImportRows = [];
+
+    const emailToKey = (email) => email.toLowerCase().trim().replace(/\./g, ",");
+
+    window.showToast = (msg) => {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2600);
+    };
+
+    window.openModal = (id) => document.getElementById(id).classList.add("open");
+    window.closeModal = (id) => document.getElementById(id).classList.remove("open");
+
+    // Đăng nhập / Đăng xuất
+    document.getElementById("btnGoogleLogin").onclick = () => {
+      signInWithPopup(auth, provider).catch(err => alert("Lỗi đăng nhập: " + err.message));
+    };
+    window.logout = () => signOut(auth);
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        currentUser = null;
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("unauthorizedScreen").classList.add("hidden");
+        document.getElementById("appScreen").classList.add("hidden");
+        return;
+      }
+
+      currentUser = user;
+      const userKey = emailToKey(user.email);
+      const usersRef = ref(db, "allowed_users");
+
+      try {
+        const snap = await get(usersRef);
+        // Nếu database chưa có ai -> Người đầu tiên đăng nhập tự động làm Admin gốc
+        if (!snap.exists()) {
+          await set(ref(db, `allowed_users/${userKey}`), {
+            email: user.email.toLowerCase(),
+            role: "admin",
+            addedAt: Date.now()
+          });
+          await set(ref(db, "sellers/PVU"), { name: "PVU" });
+          currentRole = "admin";
+        } else {
+          const data = snap.val();
+          if (!data[userKey]) {
+            document.getElementById("loginScreen").classList.add("hidden");
+            document.getElementById("appScreen").classList.add("hidden");
+            document.getElementById("unauthorizedScreen").classList.remove("hidden");
+            document.getElementById("unauthEmailText").innerHTML =
+              `Email <b>${user.email}</b> chưa nằm trong danh sách thành viên nội bộ.<br>Vui lòng gửi email này cho Admin team để mở quyền truy cập.`;
+            return;
+          }
+          currentRole = data[userKey].role || "viewer";
+        }
+
+        initAppUI();
+      } catch (e) {
+        alert("Lỗi kiểm tra quyền truy cập (Kiểm tra lại Firebase Rules): " + e.message);
+      }
+    });
+
+    function initAppUI() {
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("unauthorizedScreen").classList.add("hidden");
+      document.getElementById("appScreen").classList.remove("hidden");
+
+      document.getElementById("userEmailDisplay").textContent = currentUser.email;
+      document.getElementById("userRoleDisplay").textContent = currentRole;
+
+      if (currentRole === "admin") {
+        document.getElementById("btnAdminPanel").classList.remove("hidden");
+        document.getElementById("btnImportExcel").classList.remove("hidden");
+        document.getElementById("btnAddNew").classList.remove("hidden");
+      } else if (currentRole === "editor") {
+        document.getElementById("btnImportExcel").classList.remove("hidden");
+        document.getElementById("btnAddNew").classList.remove("hidden");
+      }
+
+      // Lắng nghe danh sách Sellers
+      onValue(ref(db, "sellers"), (snap) => {
+        const val = snap.val();
+        sellersList = val ? Object.values(val).map(x => x.name) : ["PVU"];
+        if (!sellersList.includes(selectedSeller) && selectedSeller !== "ALL") {
+          selectedSeller = sellersList[0] || "ALL";
+        }
+        renderSellerBar();
+        renderAdminSellers();
+      });
+
+      // Lắng nghe danh sách Users (cho Admin)
+      onValue(ref(db, "allowed_users"), (snap) => {
+        allowedUsersMap = snap.val() || {};
+        renderAdminUsers();
+      });
+
+      // Lắng nghe dữ liệu Issues realtime
+      onValue(ref(db, "issues"), (snap) => {
+        const val = snap.val() || {};
+        allIssues = Object.entries(val).map(([id, item]) => ({ id, ...item }));
+        allIssues.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        updateModuleDropdown();
+        renderTable();
+      });
+    }
+
+    // Render thanh chọn Seller
+    function renderSellerBar() {
+      const bar = document.getElementById("sellerBar");
+      let html = `<span class="seller-label">Seller:</span>`;
+      sellersList.forEach(s => {
+        const active = selectedSeller === s ? "active" : "";
+        html += `<button class="seller-chip ${active}" onclick="selectSeller('${s}')">${s}</button>`;
+      });
+      html += `<button class="seller-chip ${selectedSeller === 'ALL' ? 'active' : ''}" onclick="selectSeller('ALL')">🌐 Tất cả Seller</button>`;
+      bar.innerHTML = html;
+    }
+
+    window.selectSeller = (seller) => {
+      selectedSeller = seller;
+      localStorage.setItem("kb_selected_seller", seller);
+      renderSellerBar();
+      updateModuleDropdown();
+      renderTable();
+    };
+
+    function updateModuleDropdown() {
+      const select = document.getElementById("moduleFilter");
+      const currentVal = select.value;
+      const modules = new Set();
+      allIssues.forEach(item => {
+        if (selectedSeller === "ALL" || (item.seller || "PVU") === selectedSeller) {
+          if (item.module) modules.add(item.module.trim());
+        }
+      });
+      let html = `<option value="">-- Tất cả Phân hệ (${modules.size}) --</option>`;
+      Array.from(modules).sort().forEach(m => {
+        html += `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`;
+      });
+      select.innerHTML = html;
+      select.value = currentVal;
+    }
+
+    // Chuẩn hóa tiếng Việt không dấu để tìm kiếm cực nhạy
+    function normalizeText(str) {
+      return (str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d");
+    }
+
+    window.renderTable = () => {
+      const q = normalizeText(document.getElementById("searchInput").value.trim());
+      const modFilter = document.getElementById("moduleFilter").value;
+      const statusFilter = document.getElementById("statusFilter").value;
+      const tbody = document.getElementById("tableBody");
+
+      const filtered = allIssues.filter(item => {
+        const itemSeller = item.seller || "PVU";
+        if (selectedSeller !== "ALL" && itemSeller !== selectedSeller) return false;
+        if (modFilter && (item.module || "").trim() !== modFilter) return false;
+        const isOutdated = item.outdated === true || item.outdated === "true";
+        if (statusFilter === "active" && isOutdated) return false;
+        if (statusFilter === "outdated" && !isOutdated) return false;
+
+        if (!q) return true;
+        const haystack = normalizeText(
+          `${itemSeller} ${item.module} ${item.symptom} ${item.solution} ${item.contact}`
+        );
+        return q.split(/\s+/).every(word => haystack.includes(word));
+      });
+
+      document.getElementById("resultCount").textContent =
+        `Hiển thị ${filtered.length} kết quả (Seller: ${selectedSeller === "ALL" ? "Tất cả" : selectedSeller})`;
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:28px; color:var(--muted);">Không tìm thấy case nào khớp điều kiện lọc.</td></tr>`;
+        return;
+      }
+
+      const canEdit = currentRole === "admin" || currentRole === "editor";
+      tbody.innerHTML = filtered.map(item => {
+        const isOutdated = item.outdated === true || item.outdated === "true";
+        const links = [];
+        if (item.docLink) links.push(`<a href="${escapeHtml(item.docLink)}" target="_blank" onclick="event.stopPropagation()">📄 Tài liệu</a>`);
+        if (item.mediaLink) links.push(`<a href="${escapeHtml(item.mediaLink)}" target="_blank" onclick="event.stopPropagation()">🖼️ Ảnh/Video</a>`);
+
+        return `
+          <tr onclick="openDetailModal('${item.id}')">
+            <td><span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span></td>
+            <td class="cell-module">${escapeHtml(item.module || "-")}${isOutdated ? '<span class="badge-old">Rule cũ</span>' : ''}</td>
+            <td class="cell-symptom">${escapeHtml(item.symptom || "-")}</td>
+            <td><div class="cell-solution">${escapeHtml(item.solution || "")}</div></td>
+            <td class="cell-meta">
+              ${item.contact ? `<div>💬 ${escapeHtml(item.contact)}</div>` : ""}
+              <div>${links.join(" • ")}</div>
+            </td>
+            <td class="cell-actions" onclick="event.stopPropagation()">
+              <button class="btn btn-outline btn-sm" title="Copy nhanh" onclick="copySolution('${item.id}')">📋 Copy</button>
+              ${canEdit ? `<button class="btn btn-outline btn-sm" title="Sửa" onclick="openEditModal('${item.id}')">✏️</button>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    };
+
+    window.copySolution = (id) => {
+      const item = allIssues.find(x => x.id === id);
+      if (!item) return;
+      navigator.clipboard.writeText(item.solution || "");
+      showToast("✅ Đã copy nội dung xử lý vào bộ nhớ tạm!");
+    };
+
+    // Modal xem chi tiết
+    window.openDetailModal = (id) => {
+      const item = allIssues.find(x => x.id === id);
+      if (!item) return;
+      const isOutdated = item.outdated === true || item.outdated === "true";
+      document.getElementById("detailTitle").innerHTML =
+        `<span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span> ${escapeHtml(item.module || "")} ${isOutdated ? '<span class="badge-old">Rule cũ</span>' : ''}`;
+
+      let bodyHtml = `
+        <div><strong>Triệu chứng / Vấn đề:</strong><div style="margin-top:4px; font-size:15px; color:#0f172a;">${escapeHtml(item.symptom || "")}</div></div>
+        <div><strong>Hướng dẫn xử lý chi tiết:</strong><div class="detail-box" style="margin-top:6px;">${escapeHtml(item.solution || "")}</div></div>
+        <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px; color:var(--muted);">
+          <span>💬 <b>Đầu mối:</b> ${escapeHtml(item.contact || "Chưa cập nhật")}</span>
+          ${item.docLink ? `<span>📄 <a href="${escapeHtml(item.docLink)}" target="_blank">Mở tài liệu hướng dẫn</a></span>` : ""}
+          ${item.mediaLink ? `<span>🖼️ <a href="${escapeHtml(item.mediaLink)}" target="_blank">Xem hình ảnh / video</a></span>` : ""}
+        </div>
+        <div style="font-size:12px; color:var(--muted);">Cập nhật bởi: ${escapeHtml(item.updatedBy || "N/A")}</div>
+      `;
+      document.getElementById("detailBody").innerHTML = bodyHtml;
+
+      document.getElementById("detailCopyBtn").onclick = () => copySolution(id);
+      const editBtn = document.getElementById("detailEditBtn");
+      if (currentRole === "admin" || currentRole === "editor") {
+        editBtn.classList.remove("hidden");
+        editBtn.onclick = () => { closeModal("detailModal"); openEditModal(id); };
+      } else {
+        editBtn.classList.add("hidden");
+      }
+      openModal("detailModal");
+    };
+
+    // Modal Thêm / Sửa
+    window.openEditModal = (id = null) => {
+      const sellerSelect = document.getElementById("editSeller");
+      sellerSelect.innerHTML = sellersList.map(s => `<option value="${s}">${s}</option>`).join("");
+
+      if (!id) {
+        document.getElementById("editModalTitle").textContent = "Thêm Case / Nghiệp vụ mới";
+        document.getElementById("editId").value = "";
+        sellerSelect.value = selectedSeller !== "ALL" ? selectedSeller : (sellersList[0] || "PVU");
+        document.getElementById("editModule").value = "";
+        document.getElementById("editSymptom").value = "";
+        document.getElementById("editSolution").value = "";
+        document.getElementById("editContact").value = "";
+        document.getElementById("editOutdated").value = "false";
+        document.getElementById("editDocLink").value = "";
+        document.getElementById("editMediaLink").value = "";
+        document.getElementById("btnDeleteIssue").classList.add("hidden");
+      } else {
+        const item = allIssues.find(x => x.id === id);
+        if (!item) return;
+        document.getElementById("editModalTitle").textContent = "Chỉnh sửa Case";
+        document.getElementById("editId").value = item.id;
+        sellerSelect.value = item.seller || "PVU";
+        document.getElementById("editModule").value = item.module || "";
+        document.getElementById("editSymptom").value = item.symptom || "";
+        document.getElementById("editSolution").value = item.solution || "";
+        document.getElementById("editContact").value = item.contact || "";
+        document.getElementById("editOutdated").value = item.outdated ? "true" : "false";
+        document.getElementById("editDocLink").value = item.docLink || "";
+        document.getElementById("editMediaLink").value = item.mediaLink || "";
+        document.getElementById("btnDeleteIssue").classList.remove("hidden");
+      }
+      openModal("editModal");
+    };
+
+    window.saveIssue = async () => {
+      const id = document.getElementById("editId").value;
+      const payload = {
+        seller: document.getElementById("editSeller").value,
+        module: document.getElementById("editModule").value.trim(),
+        symptom: document.getElementById("editSymptom").value.trim(),
+        solution: document.getElementById("editSolution").value.trim(),
+        contact: document.getElementById("editContact").value.trim(),
+        outdated: document.getElementById("editOutdated").value === "true",
+        docLink: document.getElementById("editDocLink").value.trim(),
+        mediaLink: document.getElementById("editMediaLink").value.trim(),
+        updatedAt: Date.now(),
+        updatedBy: currentUser.email
+      };
+
+      if (!payload.module || !payload.symptom || !payload.solution) {
+        alert("Vui lòng nhập đủ Phân hệ, Triệu chứng và Cách xử lý!");
+        return;
+      }
+
+      if (id) {
+        await update(ref(db, `issues/${id}`), payload);
+        showToast("✅ Đã cập nhật case!");
+      } else {
+        await push(ref(db, "issues"), payload);
+        showToast("✅ Đã thêm case mới!");
+      }
+      closeModal("editModal");
+    };
+
+    window.deleteCurrentIssue = async () => {
+      const id = document.getElementById("editId").value;
+      if (!id || !confirm("Bạn chắc chắn muốn xóa vĩnh viễn case này?")) return;
+      await remove(ref(db, `issues/${id}`));
+      closeModal("editModal");
+      showToast("🗑️ Đã xóa case.");
+    };
+
+    // Quản trị Admin (Seller & Thành viên)
+    window.openAdminModal = () => {
+      renderAdminSellers();
+      renderAdminUsers();
+      openModal("adminModal");
+    };
+
+    function renderAdminSellers() {
+      const box = document.getElementById("adminSellerList");
+      if (!box) return;
+      box.innerHTML = sellersList.map(s => `
+        <span class="badge-seller" style="padding:5px 10px; font-size:13px;">
+          ${escapeHtml(s)}
+          ${s !== "PVU" ? `<button onclick="removeSeller('${s}')" style="margin-left:6px; background:none; color:#dc2626; font-weight:bold;">✕</button>` : ""}
+        </span>
+      `).join("");
+    }
+
+    window.addSeller = async () => {
+      const name = document.getElementById("newSellerInput").value.trim().toUpperCase();
+      if (!name) return;
+      await set(ref(db, `sellers/${name}`), { name });
+      document.getElementById("newSellerInput").value = "";
+      showToast(`✅ Đã thêm Seller ${name}`);
+    };
+
+    window.removeSeller = async (name) => {
+      if (!confirm(`Xóa nhãn Seller "${name}"? (Dữ liệu cũ của seller này vẫn giữ trên database)`)) return;
+      await remove(ref(db, `sellers/${name}`));
+    };
+
+    function renderAdminUsers() {
+      const list = document.getElementById("adminUserList");
+      if (!list) return;
+      list.innerHTML = Object.entries(allowedUsersMap).map(([key, u]) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border-radius:6px; border:1px solid var(--border);">
+          <span><b>${escapeHtml(u.email)}</b> <span class="role-tag">${escapeHtml(u.role)}</span></span>
+          ${u.email !== currentUser?.email ? `<button class="btn btn-danger btn-sm" onclick="removeAllowedUser('${key}')">Xóa</button>` : `<span style="font-size:12px; color:var(--muted);">(Bạn)</span>`}
+        </div>
+      `).join("");
+    }
+
+    window.addAllowedUser = async () => {
+      const email = document.getElementById("newUserEmail").value.trim().toLowerCase();
+      const role = document.getElementById("newUserRole").value;
+      if (!email || !email.includes("@")) return alert("Email không hợp lệ!");
+      await set(ref(db, `allowed_users/${emailToKey(email)}`), {
+        email,
+        role,
+        addedAt: Date.now()
+      });
+      document.getElementById("newUserEmail").value = "";
+      showToast(`✅ Đã cấp quyền ${role.toUpperCase()} cho ${email}`);
+    };
+
+    window.removeAllowedUser = async (key) => {
+      if (!confirm("Thu hồi quyền truy cập của email này?")) return;
+      await remove(ref(db, `allowed_users/${key}`));
+    };
+
+    // Import Excel / CSV
+    window.openImportModal = () => {
+      const sel = document.getElementById("importSellerSelect");
+      sel.innerHTML = sellersList.map(s => `<option value="${s}">${s}</option>`).join("");
+      sel.value = selectedSeller !== "ALL" ? selectedSeller : (sellersList[0] || "PVU");
+      document.getElementById("excelFileInput").value = "";
+      document.getElementById("importPreviewBox").textContent = "Chưa chọn file nào.";
+      document.getElementById("btnConfirmImport").classList.add("hidden");
+      parsedImportRows = [];
+      openModal("importModal");
+    };
+
+    window.previewExcelFile = () => {
+      const file = document.getElementById("excelFileInput").files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const wb = XLSX.read(e.target.result, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+        parsedImportRows = rows.map(r => {
+          const keys = Object.keys(r);
+          const findCol = (patterns) => {
+            const k = keys.find(key => patterns.some(p => normalizeText(key).includes(p)));
+            return k ? String(r[k]).trim() : "";
+          };
+          return {
+            module: findCol(["phan he", "menu", "module", "chuc nang"]) || "Chung",
+            symptom: findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta"]),
+            solution: findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly"]),
+            contact: findCol(["dau moi", "slack", "nguoi", "contact", "pic"]),
+            docLink: findCol(["tai lieu", "doc", "link"]),
+            mediaLink: findCol(["anh", "video", "media", "hinh"])
+          };
+        }).filter(x => x.symptom || x.solution);
+
+        document.getElementById("importPreviewBox").innerHTML =
+          `✅ Đã đọc thành công <b>${parsedImportRows.length} dòng dữ liệu hợp lệ</b> từ file <i>${escapeHtml(file.name)}</i>.`;
+        if (parsedImportRows.length > 0) {
+          document.getElementById("btnConfirmImport").classList.remove("hidden");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    window.confirmImportExcel = async () => {
+      const seller = document.getElementById("importSellerSelect").value;
+      if (!parsedImportRows.length) return;
+      for (const row of parsedImportRows) {
+        await push(ref(db, "issues"), {
+          ...row,
+          seller,
+          outdated: false,
+          updatedAt: Date.now(),
+          updatedBy: currentUser.email
+        });
+      }
+      closeModal("importModal");
+      showToast(`🚀 Đã import xong ${parsedImportRows.length} case cho Seller ${seller}!`);
+    };
+
+    // Export Excel Backup
+    window.exportToExcel = () => {
+      const data = allIssues.map(x => ({
+        "Seller": x.seller || "PVU",
+        "Phân hệ": x.module || "",
+        "Triệu chứng": x.symptom || "",
+        "Cách xử lý": x.solution || "",
+        "Đầu mối": x.contact || "",
+        "Link tài liệu": x.docLink || "",
+        "Link ảnh/video": x.mediaLink || "",
+        "Trạng thái": x.outdated ? "Rule cũ" : "Đang áp dụng"
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Support_KB");
+      XLSX.writeFile(wb, `Support_Team_Log_${new Date().toISOString().slice(0,10)}.xlsx`);
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
