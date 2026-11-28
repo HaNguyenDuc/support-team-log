@@ -33,7 +33,7 @@
     button, input, select, textarea { font-family: inherit; font-size: 13.5px; }
     button { cursor: pointer; border: none; border-radius: 6px; transition: 0.15s; }
     mark { background: #fef08a; color: #0f172a; padding: 0 2px; border-radius: 3px; font-weight: 600; }
-    del.strike-text { color: #94a3b8; text-decoration: line-through; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+    del.strike-text { color: #64748b; text-decoration: line-through; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
 
     .center-screen {
       min-height: 100vh;
@@ -260,6 +260,11 @@
     }
     .result-card:hover { border-color: #93c5fd; box-shadow: 0 4px 12px rgba(37,99,235,0.06); }
     .result-card.is-outdated-card { border-left: 4px solid #f59e0b; background: #fffbeb; }
+    .result-card.is-outdated-card .result-card-title,
+    .result-card.is-outdated-card .result-card-body {
+      text-decoration: line-through;
+      color: #64748b;
+    }
     .result-card-top {
       display: flex;
       justify-content: space-between;
@@ -312,7 +317,7 @@
       overflow: hidden;
     }
 
-    /* TAB 2: BẢNG NHẬT KÝ TOÀN BỘ */
+    /* TAB 2: BẢNG NHẬT KÝ TOÀN BỘ (CÓ BỘ LỌC SẮP XẾP MỚI NHẤT / CŨ NHẤT) */
     .log-filter-bar {
       background: var(--surface);
       padding: 12px 16px;
@@ -320,11 +325,11 @@
       border: 1px solid var(--border);
       margin-bottom: 12px;
       display: grid;
-      grid-template-columns: 1fr 180px 180px 180px 165px auto;
-      gap: 10px;
+      grid-template-columns: 1fr 165px 165px 165px 155px 150px auto;
+      gap: 8px;
       align-items: center;
     }
-    @media (max-width: 1200px) { .log-filter-bar { grid-template-columns: 1fr 1fr 1fr; } }
+    @media (max-width: 1350px) { .log-filter-bar { grid-template-columns: 1fr 1fr 1fr; } }
     @media (max-width: 650px) { .log-filter-bar { grid-template-columns: 1fr; } }
 
     .table-wrap {
@@ -355,6 +360,11 @@
     tbody tr:hover { background: #f8fafc; }
     tbody tr.row-outdated { background: #fffbeb; }
     tbody tr.row-outdated:hover { background: #fef3c7; }
+    /* Gạch ngang chữ toàn bộ dòng nếu dòng đó là Rule cũ bị gạch ngang */
+    tbody tr.row-outdated td.strike-row-cell {
+      text-decoration: line-through;
+      color: #64748b;
+    }
     tbody td {
       padding: 10px 10px;
       vertical-align: top;
@@ -598,6 +608,10 @@
       font-size: 13.5px;
       color: #0f172a;
     }
+    .detail-section-content.is-outdated-detail {
+      text-decoration: line-through;
+      color: #64748b;
+    }
     .preview-mini-table { width: 100%; min-width: auto; table-layout: auto; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
     .preview-mini-table th, .preview-mini-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
     .preview-mini-table th { background: #e2e8f0; }
@@ -726,12 +740,16 @@
             <option value="active">Rule đang áp dụng</option>
             <option value="outdated">Chỉ Rule cũ</option>
           </select>
+          <select id="logSortFilter" class="input-box" onchange="resetLogPageAndRender()">
+            <option value="newest">🕒 Case mới nhất</option>
+            <option value="oldest">📅 Case cũ nhất</option>
+          </select>
           <button id="btnAddNewLog" class="btn btn-primary hidden" onclick="openEditModal()">+ Thêm Case</button>
         </div>
 
         <div style="margin-bottom: 8px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between;">
           <span id="logResultCount">Đang tải dữ liệu...</span>
-          <span>💡 Các dòng bị gạch ngang chữ trong file Excel sẽ tự động gắn nhãn <b>Rule cũ</b></span>
+          <span>💡 Các dòng bị gạch ngang chữ trong file Excel sẽ giữ nguyên gạch ngang & gắn nhãn <b>Rule cũ</b></span>
         </div>
 
         <div class="table-wrap">
@@ -958,7 +976,7 @@
       </div>
       <div class="modal-body">
         <p style="font-size:13px; color:var(--muted);">
-          Dùng file <b>.xlsx / .xls</b> để hệ thống tự động nhận diện <b>các dòng bị gạch ngang chữ → liệt vào Rule cũ</b>, giữ nguyên đoạn chữ gạch ngang bên trong ô và bóc link từ cột <b>Tài liệu</b>.
+          Dùng file <b>.xlsx / .xls</b> để hệ thống tự động nhận diện <b>các dòng bị gạch ngang chữ → liệt vào Rule cũ</b>, giữ nguyên hiệu ứng gạch ngang và bóc link từ cột <b>Tài liệu</b>.
         </p>
         <div class="form-grid-3">
           <div class="form-group">
@@ -1082,10 +1100,12 @@
       return s.replace(/[),.;]+$/, "");
     }
 
+    // CHUYỂN ĐỔI NGÀY EXCEL (KỂ CẢ SỐ SERI NHƯ 44652) SANG DD/MM/YYYY
     function formatExcelDate(val) {
       if (val === null || val === undefined || val === "") return "";
-      if (typeof val === "number" && val > 20000 && val < 80000) {
-        const dateObj = new Date(Math.round((val - 25569) * 86400 * 1000));
+      const num = typeof val === "number" ? val : (/^\d{5}$/.test(String(val).trim()) ? Number(val) : NaN);
+      if (!isNaN(num) && num > 20000 && num < 80000) {
+        const dateObj = new Date(Math.round((num - 25569) * 86400 * 1000));
         if (!isNaN(dateObj.getTime())) {
           const dd = String(dateObj.getUTCDate()).padStart(2, "0");
           const mm = String(dateObj.getUTCMonth() + 1).padStart(2, "0");
@@ -1096,10 +1116,28 @@
       return String(val).trim();
     }
 
+    // CHUYỂN CHUỖI NGÀY DD/MM/YYYY SANG TIMESTAMP ĐỂ SẮP XẾP MỚI NHẤT / CŨ NHẤT CHÍNH XÁC
+    function parseDateToTimestamp(dateStr, fallbackTs = 0) {
+      const s = String(dateStr || "").trim();
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) {
+        const d = Number(m[1]);
+        const mo = Number(m[2]) - 1;
+        const y = Number(m[3]);
+        const ts = new Date(y, mo, d).getTime();
+        if (!isNaN(ts)) return ts;
+      }
+      const iso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (iso) {
+        const ts = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime();
+        if (!isNaN(ts)) return ts;
+      }
+      return fallbackTs;
+    }
+
     // HIỂN THỊ GẠCH NGANG CHO ĐOẠN VĂN BẢN CÓ ĐÁNH DẤU ~~...~~
     function renderFormattedText(text, highlightQuery = "") {
       let safe = escapeHtml(text || "");
-      // Chuyển ~~đoạn gạch ngang~~ thành thẻ <del>
       safe = safe.replace(/~~([^~]+)~~/g, '<del class="strike-text">$1</del>');
       if (highlightQuery) {
         const words = highlightQuery.trim().split(/\s+/).filter(w => w.length >= 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -1120,12 +1158,10 @@
       let hasPartialStrike = false;
       let text = cell.v !== undefined && cell.v !== null ? String(cell.v) : (cell.w || "");
 
-      // Kiểm tra rich-text HTML bên trong cell (nếu có đoạn văn bản bị gạch ngang từng phần)
       if (cell.h && /<(?:s|strike|del)\b|line-through/i.test(cell.h)) {
         const tmp = document.createElement("div");
         tmp.innerHTML = cell.h;
 
-        // Xóa bỏ thẻ <del>/<s>/<strike> nếu rỗng, hoặc bọc nội dung bên trong bằng ~~...~~
         tmp.querySelectorAll("s, strike, del").forEach(el => {
           const inner = el.textContent;
           if (inner.trim()) {
@@ -1146,11 +1182,10 @@
         const parsedText = tmp.textContent || text;
         if (hasPartialStrike) {
           text = parsedText;
-          // Nếu toàn bộ nội dung ô đều bị bọc trong ~~...~~ -> coi như gạch ngang toàn ô
           const cleanedWithoutStrike = text.replace(/~~[^~]+~~/g, "").replace(/[\s\-\•\*]/g, "");
           if (cleanedWithoutStrike.length === 0) {
             fullStrike = true;
-            text = text.replace(/~~/g, ""); // Bỏ ký hiệu ~~ vì cả dòng đã được gắn nhãn Rule cũ
+            text = text.replace(/~~/g, "");
           }
         }
       }
@@ -1326,15 +1361,18 @@
 
       onValue(ref(db, "issues"), (snap) => {
         const val = snap.val() || {};
-        allIssues = Object.entries(val).map(([id, raw]) => {
+        allIssues = Object.entries(val).map(([id, raw], idx) => {
           const auto = (!raw.solution && !raw.cause && raw.symptom) ? parseNineSections(raw.symptom) : null;
           const rawAuthor = (raw.author || "").trim();
           const cleanAuthor = (rawAuthor && !rawAuthor.includes("@") && rawAuthor !== "duc.hn") ? rawAuthor : "";
+          const cleanDate = formatExcelDate(raw.date || "");
 
           const item = {
             id,
             ...raw,
-            date: raw.date || "",
+            _orderIndex: raw.orderIndex !== undefined ? raw.orderIndex : idx,
+            date: cleanDate,
+            _sortTs: parseDateToTimestamp(cleanDate, raw.updatedAt || 0),
             module: auto?.system || raw.module || "",
             mainMenu: raw.mainMenu || "",
             subMenu: raw.subMenu || "",
@@ -1358,7 +1396,6 @@
           return item;
         });
 
-        allIssues.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
         document.getElementById("totalBadgeCount").textContent = allIssues.length;
         const adminCountEl = document.getElementById("adminTotalIssuesText");
         if (adminCountEl) adminCountEl.textContent = allIssues.length;
@@ -1829,7 +1866,7 @@
     };
 
     // ==========================================
-    // TAB 2: XEM NHẬT KÝ TOÀN BỘ
+    // TAB 2: XEM NHẬT KÝ TOÀN BỘ (CÓ SẮP XẾP MỚI NHẤT / CŨ NHẤT)
     // ==========================================
     window.debouncedLogSearch = () => {
       clearTimeout(logTimer);
@@ -1887,6 +1924,7 @@
       const menuFilter = document.getElementById("logMainMenuFilter").value;
       const authorFilter = document.getElementById("logAuthorFilter").value;
       const statusFilter = document.getElementById("logStatusFilter").value;
+      const sortOrder = document.getElementById("logSortFilter").value;
       const tbody = document.getElementById("tableBody");
 
       const filtered = allIssues.filter(item => {
@@ -1901,6 +1939,16 @@
 
         if (!q) return true;
         return q.split(/\s+/).every(word => item._normAll.includes(word));
+      });
+
+      // Sắp xếp Case mới nhất / Case cũ nhất theo Ngày ghi nhận & Thứ tự cập nhật
+      filtered.sort((a, b) => {
+        const diff = (a._sortTs || 0) - (b._sortTs || 0);
+        if (diff !== 0) {
+          return sortOrder === "newest" ? -diff : diff;
+        }
+        const idxDiff = (a._orderIndex || 0) - (b._orderIndex || 0);
+        return sortOrder === "newest" ? -idxDiff : idxDiff;
       });
 
       const totalPages = Math.max(1, Math.ceil(filtered.length / LOG_PAGE_SIZE));
@@ -1929,6 +1977,7 @@
         const isOutdated = item.outdated === true || item.outdated === "true";
         const solText = item.solution || item.checkGuide || item.cause || "";
         const imgCount = item.images ? item.images.length : 0;
+        const strikeClass = isOutdated ? "strike-row-cell" : "";
 
         return `
           <tr class="${isOutdated ? 'row-outdated' : ''}" onclick="openDetailModal('${item.id}')">
@@ -1936,17 +1985,17 @@
               <div><span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span></div>
               ${isOutdated ? '<div><span class="badge-old">Rule cũ</span></div>' : ''}
             </td>
-            <td class="cell-meta">${escapeHtml(item.date || "-")}</td>
-            <td class="cell-module">${escapeHtml(item.module || "-")}</td>
-            <td class="cell-meta">${escapeHtml(item.mainMenu || "-")}</td>
-            <td class="cell-meta">${escapeHtml(item.subMenu || "-")}</td>
-            <td class="cell-symptom">
+            <td class="cell-meta ${strikeClass}">${escapeHtml(item.date || "-")}</td>
+            <td class="cell-module ${strikeClass}">${escapeHtml(item.module || "-")}</td>
+            <td class="cell-meta ${strikeClass}">${escapeHtml(item.mainMenu || "-")}</td>
+            <td class="cell-meta ${strikeClass}">${escapeHtml(item.subMenu || "-")}</td>
+            <td class="cell-symptom ${strikeClass}">
               <div class="clamp-3">${renderFormattedText(item.symptom || "-")}</div>
               ${imgCount > 0 ? `<div style="margin-top:4px;"><span class="img-count-badge">🖼️ ${imgCount} ảnh</span></div>` : ""}
             </td>
-            <td class="cell-solution"><div class="clamp-3">${renderFormattedText(solText)}</div></td>
-            <td class="cell-meta">${item.author ? `👤 ${escapeHtml(item.author)}` : "-"}</td>
-            <td class="cell-meta">${item.contact ? `💬 ${escapeHtml(item.contact)}` : "-"}</td>
+            <td class="cell-solution ${strikeClass}"><div class="clamp-3">${renderFormattedText(solText)}</div></td>
+            <td class="cell-meta ${strikeClass}">${item.author ? `👤 ${escapeHtml(item.author)}` : "-"}</td>
+            <td class="cell-meta ${strikeClass}">${item.contact ? `💬 ${escapeHtml(item.contact)}` : "-"}</td>
             <td class="cell-meta" onclick="event.stopPropagation()">
               ${item.docLink ? `<a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" class="doc-link-btn">📄 Tài liệu</a>` : "-"}
             </td>
@@ -2012,12 +2061,12 @@
       const isOutdated = item.outdated === true || item.outdated === "true";
 
       document.getElementById("detailTitle").innerHTML =
-        `<span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span> ${escapeHtml(item.module || "")} ${isOutdated ? '<span class="badge-old">⚠️ Rule cũ</span>' : ''}`;
+        `<span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span> ${escapeHtml(item.module || "")} ${isOutdated ? '<span class="badge-old">⚠️ Rule cũ (Đã gạch bỏ)</span>' : ''}`;
 
       const renderBlock = (label, val) => val ? `
         <div class="detail-section">
           <div class="detail-section-title">${label}</div>
-          <div class="detail-section-content">${renderFormattedText(val)}</div>
+          <div class="detail-section-content ${isOutdated ? 'is-outdated-detail' : ''}">${renderFormattedText(val)}</div>
         </div>
       ` : "";
 
@@ -2132,7 +2181,7 @@
       const btn = document.getElementById("btnSaveIssue");
       const payload = {
         seller: document.getElementById("editSeller").value,
-        date: document.getElementById("editDate").value.trim(),
+        date: formatExcelDate(document.getElementById("editDate").value),
         module: document.getElementById("editModule").value.trim(),
         mainMenu: document.getElementById("editMainMenu").value.trim(),
         subMenu: document.getElementById("editSubMenu").value.trim(),
@@ -2272,7 +2321,7 @@
     };
 
     // ==========================================
-    // IMPORT EXCEL / CSV (NHẬN DIỆN DÒNG GẠCH NGANG -> RULE CŨ + BÓC LINK TÀI LIỆU)
+    // IMPORT EXCEL / CSV
     // ==========================================
     window.openImportModal = () => {
       const sel = document.getElementById("importSellerSelect");
@@ -2332,7 +2381,6 @@
 
       setTimeout(() => {
         try {
-          // Bật cellStyles: true & cellHTML: true để đọc định dạng gạch ngang (strike) và hyperlink từ Excel
           const wb = XLSX.read(currentFileBuffer, {
             type: "array",
             sheets: [sheetName],
@@ -2347,7 +2395,6 @@
           }
 
           const range = XLSX.utils.decode_range(sheet["!ref"]);
-          // Đọc dòng tiêu đề đầu tiên
           const rawHeaders = [];
           for (let c = range.s.c; c <= range.e.c; c++) {
             const addr = XLSX.utils.encode_cell({ r: range.s.r, c });
@@ -2412,7 +2459,6 @@
             const contactInfo = getCellInfo(idxContact);
             const docInfo = getCellInfo(idxDoc);
 
-            // Xác định dòng có bị gạch ngang không (Nếu ô Nội dung/Triệu chứng bị gạch ngang toàn bộ, hoặc >= 2 cột thông tin trong dòng bị gạch ngang)
             const isRowOutdated = symInfo.fullStrike || solInfo.fullStrike || (rowFullStrikeCount >= 2);
             if (isRowOutdated) outdatedDetectedCount++;
 
@@ -2420,7 +2466,6 @@
               ? (tabInfo.text ? detectSellerFromTab(tabInfo.text) : (selectedSeller !== "ALL" ? selectedSeller : "PVU"))
               : sellerMode;
 
-            // Bỏ các dấu ~~ nếu toàn bộ dòng đã được đánh dấu là Rule cũ
             const cleanText = (t) => isRowOutdated ? t.replace(/~~/g, "") : t;
 
             const parsed9 = parseNineSections(cleanText(symInfo.text)) || parseNineSections(cleanText(solInfo.text));
@@ -2438,7 +2483,6 @@
               if (otherTexts.length > 0) fallbackSymptom = otherTexts.join(" | ");
             }
 
-            // Ưu tiên lấy URL ẩn bên dưới hyperlink của ô Tài liệu (nếu có), sau đó mới lấy text
             const rawDocUrl = docInfo.link || docInfo.text;
 
             const itemObj = {
@@ -2459,6 +2503,7 @@
               contact: contactInfo.text.replace(/~~/g, ""),
               docLink: sanitizeUrl(rawDocUrl),
               outdated: isRowOutdated,
+              orderIndex: results.length,
               images: []
             };
 
@@ -2488,8 +2533,8 @@
             .join("");
 
           const sampleHtml = parsedImportRows.slice(0, 5).map(row => `
-            <tr style="${row.outdated ? 'background:#fffbeb;' : ''}">
-              <td><span class="badge-seller">${escapeHtml(row.seller)}</span> ${row.outdated ? '<span class="badge-old">Rule cũ</span>' : ''}</td>
+            <tr style="${row.outdated ? 'background:#fffbeb; text-decoration:line-through; color:#64748b;' : ''}">
+              <td style="text-decoration:none;"><span class="badge-seller">${escapeHtml(row.seller)}</span> ${row.outdated ? '<span class="badge-old">Rule cũ</span>' : ''}</td>
               <td>${escapeHtml(row.date || "-")}</td>
               <td>${escapeHtml(row.module)}</td>
               <td>${escapeHtml(row.mainMenu || "-")}</td>
@@ -2548,7 +2593,7 @@
         }
 
         closeModal("importModal");
-        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng (bao gồm các dòng Rule cũ gạch ngang).`);
+        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng.`);
       } catch (err) {
         alert("Lỗi khi đẩy dữ liệu lên Firebase: " + err.message);
       } finally {
