@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1e293b" />
   <title>Support Team Log — Tra cứu Nghiệp vụ & Case Nội bộ</title>
-  <!-- PWA Manifest nhúng trực tiếp để cài thành Desktop App không cần file rời -->
   <link rel="manifest" href='data:application/manifest+json,{"name":"Support Team Log","short_name":"Team Log","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#1e293b","icons":[{"src":"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%232563eb%22/><text x=%2250%22 y=%2268%22 font-size=%2255%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22 font-weight=%22bold%22>KB</text></svg>","sizes":"192x192","type":"image/svg+xml"}]}' />
-  <!-- Thư viện đọc/xuất Excel SheetJS nhẹ từ CDN -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -35,7 +33,6 @@
     button, input, select, textarea { font-family: inherit; font-size: 13.5px; }
     button { cursor: pointer; border: none; border-radius: 6px; transition: 0.15s; }
 
-    /* Màn hình đăng nhập & Chờ duyệt */
     .center-screen {
       min-height: 100vh;
       display: flex;
@@ -69,7 +66,6 @@
     }
     .btn-google:hover { background: var(--primary-hover); }
 
-    /* Header chính */
     header {
       background: var(--dark);
       color: #fff;
@@ -105,7 +101,6 @@
       text-transform: uppercase;
     }
 
-    /* Các nút chuẩn */
     .btn { padding: 7px 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
@@ -119,7 +114,6 @@
     .btn-danger:hover { background: #fecaca; }
     .btn-sm { padding: 4px 8px; font-size: 12px; }
 
-    /* Thanh Seller Switcher + Tìm kiếm */
     .container { max-width: 1440px; margin: 0 auto; padding: 16px 20px; }
     .toolbar {
       background: var(--surface);
@@ -172,7 +166,6 @@
     }
     .input-box:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.12); }
 
-    /* Bảng dữ liệu (Table View) */
     .table-wrap {
       background: var(--surface);
       border-radius: var(--radius);
@@ -224,7 +217,6 @@
     .cell-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
     .cell-actions { white-space: nowrap; display: flex; gap: 5px; }
 
-    /* Modal (Cửa sổ nổi) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -240,7 +232,7 @@
       background: var(--surface);
       border-radius: 10px;
       width: 100%;
-      max-width: 720px;
+      max-width: 760px;
       max-height: 90vh;
       display: flex;
       flex-direction: column;
@@ -265,7 +257,8 @@
       border-radius: 0 0 10px 10px;
     }
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 650px) { .form-grid, .form-grid-3 { grid-template-columns: 1fr; } }
     .form-group label { display: block; font-weight: 600; font-size: 12.5px; margin-bottom: 4px; color: var(--text); }
     textarea.input-box { min-height: 110px; resize: vertical; }
 
@@ -278,6 +271,9 @@
       font-size: 14px;
       color: #0f172a;
     }
+    .preview-mini-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    .preview-mini-table th, .preview-mini-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    .preview-mini-table th { background: #e2e8f0; }
     .toast {
       position: fixed;
       bottom: 20px;
@@ -336,11 +332,9 @@
     </header>
 
     <div class="container">
-      <!-- Thanh chọn Seller & Bộ lọc -->
       <div class="toolbar">
         <div class="seller-bar" id="sellerBar">
           <span class="seller-label">Seller:</span>
-          <!-- Render động các nút Seller -->
         </div>
 
         <div class="search-row">
@@ -357,18 +351,16 @@
         </div>
       </div>
 
-      <!-- Thống kê nhanh -->
       <div style="margin-bottom: 8px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between;">
         <span id="resultCount">Đang tải dữ liệu...</span>
         <span>💡 Mẹo: Bấm vào bất kỳ dòng nào để xem chi tiết từng bước & Copy nhanh</span>
       </div>
 
-      <!-- Bảng dữ liệu -->
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th style="width: 85px;">Seller</th>
+              <th style="width: 90px;">Seller</th>
               <th style="width: 190px;">Phân hệ / Menu</th>
               <th style="width: 230px;">Triệu chứng / Vấn đề</th>
               <th>Tóm tắt cách xử lý</th>
@@ -469,7 +461,7 @@
         <div style="border-bottom:1px solid var(--border); padding-bottom:14px;">
           <h4 style="margin-bottom:8px;">1. Danh sách Seller hỗ trợ</h4>
           <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <input type="text" id="newSellerInput" class="input-box" placeholder="Nhập mã/tên Seller mới (VD: PVU, Seller B...)" />
+            <input type="text" id="newSellerInput" class="input-box" placeholder="Nhập mã/tên Seller mới (VD: PVU, TEKSHOP...)" />
             <button class="btn btn-primary" onclick="addSeller()">+ Thêm Seller</button>
           </div>
           <div id="adminSellerList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
@@ -492,35 +484,40 @@
     </div>
   </div>
 
-  <!-- MODAL 4: IMPORT EXCEL / CSV -->
+  <!-- MODAL 4: IMPORT EXCEL / CSV (HỖ TRỢ CHỌN NHIỀU TAB/SHEET) -->
   <div id="importModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('importModal')">
     <div class="modal">
       <div class="modal-header">
-        <h3>📥 Import dữ liệu từ file Excel / CSV</h3>
+        <h3>📥 Import dữ liệu từ file Excel (Chọn từng Tab/Sheet)</h3>
         <button class="btn btn-outline btn-sm" onclick="closeModal('importModal')">✕</button>
       </div>
       <div class="modal-body">
         <p style="font-size:13px; color:var(--muted);">
-          File Excel nên có các cột tiêu đề (không bắt buộc đúng chính xác 100%, hệ thống tự nhận diện):
-          <b>Phân hệ</b>, <b>Triệu chứng</b>, <b>Cách xử lý</b>, <b>Đầu mối</b>, <b>Link tài liệu</b>, <b>Link ảnh</b>.
+          Bạn có thể tải thẳng file Excel nhiều tab lên. Chọn <b>Tab (Sheet)</b> muốn lấy dữ liệu và <b>Seller</b> tương ứng bên dưới:
         </p>
-        <div class="form-grid">
+        <div class="form-grid-3">
           <div class="form-group">
-            <label>Gắn toàn bộ file này cho Seller nào? *</label>
+            <label>1. Chọn file Excel (.xlsx, .xls) *</label>
+            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="input-box" onchange="handleExcelUpload()" />
+          </div>
+          <div class="form-group">
+            <label>2. Chọn Tab (Sheet) trong file *</label>
+            <select id="importSheetSelect" class="input-box" onchange="parseSelectedSheet()" disabled>
+              <option value="">-- Chưa tải file --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>3. Gắn cho Seller nào? *</label>
             <select id="importSellerSelect" class="input-box"></select>
           </div>
-          <div class="form-group">
-            <label>Chọn file (.xlsx, .xls, .csv) *</label>
-            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="input-box" onchange="previewExcelFile()" />
-          </div>
         </div>
-        <div id="importPreviewBox" style="background:#f8fafc; padding:12px; border-radius:6px; border:1px solid var(--border); font-size:13px;">
+        <div id="importPreviewBox" style="background:#f8fafc; padding:12px; border-radius:6px; border:1px solid var(--border); font-size:13px; overflow-x:auto;">
           Chưa chọn file nào.
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="closeModal('importModal')">Đóng</button>
-        <button id="btnConfirmImport" class="btn btn-success hidden" onclick="confirmImportExcel()">🚀 Đẩy dữ liệu lên Firebase</button>
+        <button id="btnConfirmImport" class="btn btn-success hidden" onclick="confirmImportExcel()">🚀 Đẩy dữ liệu Tab này lên Firebase</button>
       </div>
     </div>
   </div>
@@ -554,6 +551,7 @@
     let sellersList = ["PVU"];
     let selectedSeller = localStorage.getItem("kb_selected_seller") || "PVU";
     let allowedUsersMap = {};
+    let currentWorkbook = null;
     let parsedImportRows = [];
 
     const emailToKey = (email) => email.toLowerCase().trim().replace(/\./g, ",");
@@ -562,13 +560,12 @@
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.style.display = "block";
-      setTimeout(() => { t.style.display = "none"; }, 2600);
+      setTimeout(() => { t.style.display = "none"; }, 2800);
     };
 
     window.openModal = (id) => document.getElementById(id).classList.add("open");
     window.closeModal = (id) => document.getElementById(id).classList.remove("open");
 
-    // Đăng nhập / Đăng xuất
     document.getElementById("btnGoogleLogin").onclick = () => {
       signInWithPopup(auth, provider).catch(err => alert("Lỗi đăng nhập: " + err.message));
     };
@@ -589,7 +586,6 @@
 
       try {
         const snap = await get(usersRef);
-        // Nếu database chưa có ai -> Người đầu tiên đăng nhập tự động làm Admin gốc
         if (!snap.exists()) {
           await set(ref(db, `allowed_users/${userKey}`), {
             email: user.email.toLowerCase(),
@@ -613,7 +609,7 @@
 
         initAppUI();
       } catch (e) {
-        alert("Lỗi kiểm tra quyền truy cập (Kiểm tra lại Firebase Rules): " + e.message);
+        alert("Lỗi kiểm tra quyền truy cập: " + e.message);
       }
     });
 
@@ -634,7 +630,6 @@
         document.getElementById("btnAddNew").classList.remove("hidden");
       }
 
-      // Lắng nghe danh sách Sellers
       onValue(ref(db, "sellers"), (snap) => {
         const val = snap.val();
         sellersList = val ? Object.values(val).map(x => x.name) : ["PVU"];
@@ -645,13 +640,11 @@
         renderAdminSellers();
       });
 
-      // Lắng nghe danh sách Users (cho Admin)
       onValue(ref(db, "allowed_users"), (snap) => {
         allowedUsersMap = snap.val() || {};
         renderAdminUsers();
       });
 
-      // Lắng nghe dữ liệu Issues realtime
       onValue(ref(db, "issues"), (snap) => {
         const val = snap.val() || {};
         allIssues = Object.entries(val).map(([id, item]) => ({ id, ...item }));
@@ -661,7 +654,6 @@
       });
     }
 
-    // Render thanh chọn Seller
     function renderSellerBar() {
       const bar = document.getElementById("sellerBar");
       let html = `<span class="seller-label">Seller:</span>`;
@@ -698,7 +690,6 @@
       select.value = currentVal;
     }
 
-    // Chuẩn hóa tiếng Việt không dấu để tìm kiếm cực nhạy
     function normalizeText(str) {
       return (str || "")
         .toLowerCase()
@@ -769,7 +760,6 @@
       showToast("✅ Đã copy nội dung xử lý vào bộ nhớ tạm!");
     };
 
-    // Modal xem chi tiết
     window.openDetailModal = (id) => {
       const item = allIssues.find(x => x.id === id);
       if (!item) return;
@@ -800,7 +790,6 @@
       openModal("detailModal");
     };
 
-    // Modal Thêm / Sửa
     window.openEditModal = (id = null) => {
       const sellerSelect = document.getElementById("editSeller");
       sellerSelect.innerHTML = sellersList.map(s => `<option value="${s}">${s}</option>`).join("");
@@ -873,7 +862,6 @@
       showToast("🗑️ Đã xóa case.");
     };
 
-    // Quản trị Admin (Seller & Thành viên)
     window.openAdminModal = () => {
       renderAdminSellers();
       renderAdminUsers();
@@ -933,55 +921,101 @@
       await remove(ref(db, `allowed_users/${key}`));
     };
 
-    // Import Excel / CSV
+    // IMPORT EXCEL HỖ TRỢ CHỌN NHIỀU TAB (SHEET)
     window.openImportModal = () => {
       const sel = document.getElementById("importSellerSelect");
       sel.innerHTML = sellersList.map(s => `<option value="${s}">${s}</option>`).join("");
       sel.value = selectedSeller !== "ALL" ? selectedSeller : (sellersList[0] || "PVU");
+
+      const sheetSel = document.getElementById("importSheetSelect");
+      sheetSel.innerHTML = `<option value="">-- Chưa tải file --</option>`;
+      sheetSel.disabled = true;
+
       document.getElementById("excelFileInput").value = "";
       document.getElementById("importPreviewBox").textContent = "Chưa chọn file nào.";
       document.getElementById("btnConfirmImport").classList.add("hidden");
+      currentWorkbook = null;
       parsedImportRows = [];
       openModal("importModal");
     };
 
-    window.previewExcelFile = () => {
+    window.handleExcelUpload = () => {
       const file = document.getElementById("excelFileInput").files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        const wb = XLSX.read(e.target.result, { type: "array" });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+        currentWorkbook = XLSX.read(e.target.result, { type: "array" });
+        const sheetSel = document.getElementById("importSheetSelect");
+        sheetSel.innerHTML = currentWorkbook.SheetNames.map(name =>
+          `<option value="${escapeHtml(name)}">📑 ${escapeHtml(name)}</option>`
+        ).join("");
+        sheetSel.disabled = false;
 
-        parsedImportRows = rows.map(r => {
-          const keys = Object.keys(r);
-          const findCol = (patterns) => {
-            const k = keys.find(key => patterns.some(p => normalizeText(key).includes(p)));
-            return k ? String(r[k]).trim() : "";
-          };
-          return {
-            module: findCol(["phan he", "menu", "module", "chuc nang"]) || "Chung",
-            symptom: findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta"]),
-            solution: findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly"]),
-            contact: findCol(["dau moi", "slack", "nguoi", "contact", "pic"]),
-            docLink: findCol(["tai lieu", "doc", "link"]),
-            mediaLink: findCol(["anh", "video", "media", "hinh"])
-          };
-        }).filter(x => x.symptom || x.solution);
+        // Tự động chọn sẵn tab "Nhật ký PVU" nếu có
+        const preferred = currentWorkbook.SheetNames.find(n => normalizeText(n).includes("nhat ky"));
+        if (preferred) sheetSel.value = preferred;
 
-        document.getElementById("importPreviewBox").innerHTML =
-          `✅ Đã đọc thành công <b>${parsedImportRows.length} dòng dữ liệu hợp lệ</b> từ file <i>${escapeHtml(file.name)}</i>.`;
-        if (parsedImportRows.length > 0) {
-          document.getElementById("btnConfirmImport").classList.remove("hidden");
-        }
+        parseSelectedSheet();
       };
       reader.readAsArrayBuffer(file);
     };
 
+    window.parseSelectedSheet = () => {
+      if (!currentWorkbook) return;
+      const sheetName = document.getElementById("importSheetSelect").value;
+      const sheet = currentWorkbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+      parsedImportRows = rows.map(r => {
+        const keys = Object.keys(r);
+        const findCol = (patterns) => {
+          const k = keys.find(key => patterns.some(p => normalizeText(key).includes(p)));
+          return k ? String(r[k]).trim() : "";
+        };
+        return {
+          module: findCol(["phan he", "menu", "module", "chuc nang", "tinh nang"]) || sheetName,
+          symptom: findCol(["trieu chung", "van de", "loi", "cau hoi", "symptom", "mo ta", "noi dung"]),
+          solution: findCol(["cach xu ly", "huong dan", "giai phap", "tra loi", "solution", "xu ly", "ket qua"]),
+          contact: findCol(["dau moi", "slack", "nguoi", "contact", "pic"]),
+          docLink: findCol(["tai lieu", "doc", "link"]),
+          mediaLink: findCol(["anh", "video", "media", "hinh"])
+        };
+      }).filter(x => x.symptom || x.solution);
+
+      const previewBox = document.getElementById("importPreviewBox");
+      if (parsedImportRows.length === 0) {
+        previewBox.innerHTML = `⚠️ Tab <b>${escapeHtml(sheetName)}</b> không tìm thấy dòng dữ liệu hợp lệ (hoặc tên cột chưa khớp).`;
+        document.getElementById("btnConfirmImport").classList.add("hidden");
+        return;
+      }
+
+      const sampleHtml = parsedImportRows.slice(0, 3).map(row => `
+        <tr>
+          <td>${escapeHtml(row.module)}</td>
+          <td>${escapeHtml(row.symptom)}</td>
+          <td>${escapeHtml((row.solution || "").slice(0, 90))}${row.solution.length > 90 ? "..." : ""}</td>
+        </tr>
+      `).join("");
+
+      previewBox.innerHTML = `
+        <div>✅ Tìm thấy <b>${parsedImportRows.length} dòng hợp lệ</b> trong tab <b>"${escapeHtml(sheetName)}"</b> (Xem trước 3 dòng đầu):</div>
+        <table class="preview-mini-table">
+          <thead><tr><th>Phân hệ</th><th>Triệu chứng / Vấn đề</th><th>Cách xử lý</th></tr></thead>
+          <tbody>${sampleHtml}</tbody>
+        </table>
+      `;
+      document.getElementById("btnConfirmImport").classList.remove("hidden");
+    };
+
     window.confirmImportExcel = async () => {
       const seller = document.getElementById("importSellerSelect").value;
+      const sheetName = document.getElementById("importSheetSelect").value;
       if (!parsedImportRows.length) return;
+
+      const btn = document.getElementById("btnConfirmImport");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang đẩy lên Firebase...";
+
       for (const row of parsedImportRows) {
         await push(ref(db, "issues"), {
           ...row,
@@ -991,11 +1025,12 @@
           updatedBy: currentUser.email
         });
       }
-      closeModal("importModal");
-      showToast(`🚀 Đã import xong ${parsedImportRows.length} case cho Seller ${seller}!`);
+
+      btn.disabled = false;
+      btn.textContent = "🚀 Đẩy dữ liệu Tab này lên Firebase";
+      showToast(`🚀 Đã import ${parsedImportRows.length} dòng từ tab "${sheetName}" vào Seller ${seller}!`);
     };
 
-    // Export Excel Backup
     window.exportToExcel = () => {
       const data = allIssues.map(x => ({
         "Seller": x.seller || "PVU",
