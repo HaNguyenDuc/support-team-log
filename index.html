@@ -1064,7 +1064,7 @@
     let currentUser = null;
     let currentRole = null;
     let allIssues = [];
-    let sellersList = ["PVU"];
+    let sellersList = ["CHUNG", "PVU"];
     let selectedSeller = localStorage.getItem("kb_selected_seller") || "ALL";
     let activeMainTab = "quick";
     let logCurrentPage = 1;
@@ -1079,6 +1079,29 @@
     let currentEditImages = [];
 
     const emailToKey = (email) => email.toLowerCase().trim().replace(/\./g, ",");
+
+    function isProtectedDefaultSeller(name) {
+      return String(name || "").trim().toUpperCase() === "CHUNG";
+    }
+
+    function normalizeSellerList(rawNames) {
+      const seen = new Set();
+      const result = [];
+
+      const addName = (raw) => {
+        const clean = String(raw || "").trim();
+        if (!clean) return;
+        const key = clean.toUpperCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        result.push(key);
+      };
+
+      // CHUNG luôn là seller mặc định không thể xóa
+      addName("CHUNG");
+      (rawNames || []).forEach(addName);
+      return result;
+    }
 
     window.showToast = (msg) => {
       const t = document.getElementById("toast");
@@ -1323,7 +1346,7 @@
             role: "admin",
             addedAt: Date.now()
           });
-          await set(ref(db, "sellers/PVU"), { name: "PVU" });
+          await set(ref(db, "sellers/CHUNG"), { name: "CHUNG" });
           currentRole = "admin";
         } else {
           const data = snap.val();
@@ -1370,7 +1393,8 @@
 
       onValue(ref(db, "sellers"), (snap) => {
         const val = snap.val();
-        sellersList = val ? Object.values(val).map(x => x.name) : ["PVU"];
+        const rawNames = val ? Object.values(val).map(x => x?.name).filter(Boolean) : [];
+        sellersList = normalizeSellerList(rawNames);
         if (!sellersList.includes(selectedSeller) && selectedSeller !== "ALL") {
           selectedSeller = "ALL";
         }
@@ -1486,7 +1510,7 @@
       const mainMenus = new Set();
       const authors = new Set();
       allIssues.forEach(item => {
-        if (selectedSeller === "ALL" || (item.seller || "PVU") === selectedSeller) {
+        if (selectedSeller === "ALL" || (item.seller || "CHUNG") === selectedSeller) {
           if (item.module) modules.add(item.module.trim());
           if (item.mainMenu) mainMenus.add(item.mainMenu.trim());
           if (item.author) authors.add(item.author.trim());
@@ -1667,7 +1691,7 @@
 
         const normSym = normalizeText(item.symptom).replace(/\s+/g, " ").trim();
         const normSol = normalizeText(item.solution).replace(/\s+/g, " ").trim();
-        const normSeller = normalizeText(item.seller || "PVU").trim();
+        const normSeller = normalizeText(item.seller || "CHUNG").trim();
         const normMod = normalizeText(item.module).replace(/\s+/g, " ").trim();
 
         const fingerprint = `${normSeller}||${normMod}||${normSym}||${normSol}`;
@@ -1793,7 +1817,7 @@
       if (!rawQuery && !modFilter && !menuFilter && !authorFilter) {
         const modCounts = {};
         allIssues.forEach(item => {
-          if (selectedSeller === "ALL" || (item.seller || "PVU") === selectedSeller) {
+          if (selectedSeller === "ALL" || (item.seller || "CHUNG") === selectedSeller) {
             if (item.module) modCounts[item.module] = (modCounts[item.module] || 0) + 1;
           }
         });
@@ -1824,7 +1848,7 @@
 
       const scored = [];
       for (const item of allIssues) {
-        const itemSeller = item.seller || "PVU";
+        const itemSeller = item.seller || "CHUNG";
         if (selectedSeller !== "ALL" && itemSeller !== selectedSeller) continue;
         if (modFilter && item.module.trim() !== modFilter) continue;
         if (menuFilter && item.mainMenu.trim() !== menuFilter) continue;
@@ -1875,7 +1899,7 @@
           <div class="result-card ${isOutdated ? 'is-outdated-card' : ''}" onclick="openDetailModal('${item.id}')">
             <div class="result-card-top">
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span>
+                <span class="badge-seller">${escapeHtml(item.seller || "CHUNG")}</span>
                 ${item.module ? `<span style="font-weight:700; color:var(--primary);">${escapeHtml(item.module)}</span>` : ""}
                 ${menuTrail ? `<span class="menu-badge">📂 ${escapeHtml(menuTrail)}</span>` : ""}
                 ${item.date ? `<span class="author-badge">📅 ${escapeHtml(item.date)}</span>` : ""}
@@ -1968,7 +1992,7 @@
       const tbody = document.getElementById("tableBody");
 
       const filtered = allIssues.filter(item => {
-        const itemSeller = item.seller || "PVU";
+        const itemSeller = item.seller || "CHUNG";
         if (selectedSeller !== "ALL" && itemSeller !== selectedSeller) return false;
         if (modFilter && item.module.trim() !== modFilter) return false;
         if (menuFilter && item.mainMenu.trim() !== menuFilter) return false;
@@ -2021,7 +2045,7 @@
         return `
           <tr class="${isOutdated ? 'row-outdated' : ''}" onclick="openDetailModal('${item.id}')">
             <td>
-              <div><span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span></div>
+              <div><span class="badge-seller">${escapeHtml(item.seller || "CHUNG")}</span></div>
               ${isOutdated ? '<div><span class="badge-old">Rule cũ</span></div>' : ''}
             </td>
             <td class="cell-meta ${strikeClass}">${escapeHtml(item.date || "-")}</td>
@@ -2101,7 +2125,7 @@
       const isOutdated = item.outdated === true || item.outdated === "true";
 
       document.getElementById("detailTitle").innerHTML =
-        `<span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span> ${escapeHtml(item.module || "")} ${isOutdated ? '<span class="badge-old">⚠️ Rule cũ (Đã gạch bỏ)</span>' : ''}`;
+        `<span class="badge-seller">${escapeHtml(item.seller || "CHUNG")}</span> ${escapeHtml(item.module || "")} ${isOutdated ? '<span class="badge-old">⚠️ Rule cũ (Đã gạch bỏ)</span>' : ''}`;
 
       const renderBlock = (label, val) => val ? `
         <div class="detail-section">
@@ -2176,7 +2200,7 @@
         const todayStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
         document.getElementById("editModalTitle").textContent = "Thêm Case mới (Mẫu 9 mục chuẩn)";
         document.getElementById("editId").value = "";
-        sellerSelect.value = selectedSeller !== "ALL" ? selectedSeller : (sellersList[0] || "PVU");
+        sellerSelect.value = selectedSeller !== "ALL" ? selectedSeller : (sellersList[0] || "CHUNG");
         document.getElementById("editDate").value = todayStr;
         document.getElementById("editModule").value = "";
         document.getElementById("editMainMenu").value = "";
@@ -2202,7 +2226,7 @@
 
         document.getElementById("editModalTitle").textContent = "Chỉnh sửa Case";
         document.getElementById("editId").value = item.id;
-        sellerSelect.value = item.seller || "PVU";
+        sellerSelect.value = item.seller || "CHUNG";
         document.getElementById("editDate").value = item.date || "";
         document.getElementById("editModule").value = item.module || "";
         document.getElementById("editMainMenu").value = item.mainMenu || "";
@@ -2295,12 +2319,15 @@
     function renderAdminSellers() {
       const box = document.getElementById("adminSellerList");
       if (!box) return;
-      box.innerHTML = sellersList.map(s => `
-        <span class="badge-seller" style="padding:5px 10px; font-size:13px;">
-          ${escapeHtml(s)}
-          ${s !== "PVU" ? `<button onclick="removeSeller('${s}')" style="margin-left:6px; background:none; color:#dc2626; font-weight:bold;">✕</button>` : ""}
-        </span>
-      `).join("");
+      box.innerHTML = sellersList.map(s => {
+        const locked = isProtectedDefaultSeller(s);
+        return `
+          <span class="badge-seller" style="padding:5px 10px; font-size:13px;" title="${locked ? "Seller CHUNG mặc định không thể xóa" : "Xóa Seller"}">
+            ${escapeHtml(s)}
+            ${!locked ? `<button onclick="removeSeller('${escapeHtml(s)}')" style="margin-left:6px; background:none; color:#dc2626; font-weight:bold;">✕</button>` : ""}
+          </span>
+        `;
+      }).join("");
     }
 
     window.addSeller = async () => {
@@ -2312,8 +2339,14 @@
     };
 
     window.removeSeller = async (name) => {
-      if (!confirm(`Xóa nhãn Seller "${name}"?`)) return;
-      await remove(ref(db, `sellers/${name}`));
+      const cleanName = String(name || "").trim().toUpperCase();
+      if (!cleanName || isProtectedDefaultSeller(cleanName)) {
+        alert("Seller CHUNG mặc định không thể xóa!");
+        return;
+      }
+      if (!confirm(`Xóa nhãn Seller "${cleanName}"?`)) return;
+      await remove(ref(db, `sellers/${cleanName}`));
+      showToast(`🗑️ Đã xóa Seller ${cleanName}`);
     };
 
     function renderAdminUsers() {
@@ -2583,9 +2616,8 @@
             const isRowOutdated = symInfo.fullStrike || solInfo.fullStrike || (rowFullStrikeCount >= 2);
             if (isRowOutdated) outdatedDetectedCount++;
 
-            // Tự nhận diện Seller từ cột Tab_Goc hoặc từ chính tên Tab đang chọn trên Google Sheets
             const detectedSeller = sellerMode === "AUTO"
-              ? (tabInfo.text ? detectSellerFromTab(tabInfo.text) : (sheetName !== "Sheet1" ? detectSellerFromTab(sheetName) : (selectedSeller !== "ALL" ? selectedSeller : "PVU")))
+              ? (tabInfo.text ? detectSellerFromTab(tabInfo.text) : (sheetName !== "Sheet1" ? detectSellerFromTab(sheetName) : (selectedSeller !== "ALL" ? selectedSeller : "CHUNG")))
               : sellerMode;
 
             const cleanText = (t) => isRowOutdated ? t.replace(/~~/g, "") : t;
@@ -2689,7 +2721,7 @@
       btn.disabled = true;
 
       try {
-        const uniqueSellers = [...new Set(parsedImportRows.map(r => r.seller))];
+        const uniqueSellers = normalizeSellerList(parsedImportRows.map(r => r.seller));
         const sellerUpdates = {};
         uniqueSellers.forEach(s => {
           sellerUpdates[`sellers/${s}`] = { name: s };
@@ -2726,7 +2758,7 @@
 
     window.exportToExcel = () => {
       const data = allIssues.map(x => ({
-        "Seller": x.seller || "PVU",
+        "Seller": x.seller || "CHUNG",
         "Ngày": x.date || "",
         "2. Hệ thống liên quan": x.module || "",
         "Menu chính": x.mainMenu || "",
