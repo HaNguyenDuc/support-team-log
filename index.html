@@ -163,6 +163,15 @@
       font-size: 11px;
       text-transform: uppercase;
     }
+    .role-tag-super {
+      background: #f59e0b;
+      color: #0f172a;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
 
     .btn { padding: 7px 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
     .btn-primary { background: var(--primary); color: #fff; }
@@ -183,7 +192,6 @@
 
     .container { max-width: 1760px; margin: 0 auto; padding: 16px 20px; }
 
-    /* THANH CHUYỂN 2 TAB CHÍNH + SELLER */
     .top-nav-card {
       background: var(--surface);
       padding: 12px 16px;
@@ -259,7 +267,6 @@
     }
     .input-box:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
 
-    /* Ô NHẬP CÓ NÚT XÓA NHANH BÊN TRONG */
     .clearable-wrap {
       position: relative;
       display: flex;
@@ -511,7 +518,6 @@
     .cell-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
     .cell-actions .btn-sm { justify-content: center; width: 100%; }
 
-    /* PHÂN TRANG SỐ 1, 2, 3... & XEM TẤT CẢ */
     .pagination-bar {
       display: flex;
       justify-content: space-between;
@@ -608,7 +614,6 @@
     textarea.input-box { min-height: 75px; resize: vertical; }
     textarea.input-lg { min-height: 115px; }
 
-    /* KHU VỰC UPLOAD & GALLERY NHIỀU HÌNH ẢNH */
     .image-upload-box {
       border: 2px dashed var(--input-border);
       border-radius: 8px;
@@ -656,7 +661,6 @@
     }
     .image-remove-btn:hover { background: #b91c1c; }
 
-    /* DANGER ZONE TRONG ADMIN MODAL */
     .danger-zone-box {
       background: rgba(239, 68, 68, 0.1);
       border: 1px solid rgba(239, 68, 68, 0.35);
@@ -670,7 +674,6 @@
       font-size: 14px;
     }
 
-    /* LIGHTBOX PHÓNG TO ẢNH */
     .lightbox-backdrop {
       position: fixed;
       inset: 0;
@@ -1005,7 +1008,6 @@
           </div>
         </div>
 
-        <!-- KHU VỰC TẢI LÊN NHIỀU HÌNH ẢNH MINH HỌA -->
         <div class="form-group">
           <label>🖼️ Hình ảnh minh họa (Có thể chọn nhiều ảnh cùng lúc hoặc nhấn Ctrl + V để dán ảnh chụp màn hình)</label>
           <div class="image-upload-box">
@@ -1091,6 +1093,8 @@
       appId: "1:298755969272:web:d8718e217bcc0ea627ab0d"
     };
 
+    const SUPER_ADMIN_EMAIL = "duc.hn@teko.vn";
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     auth.languageCode = "vi";
@@ -1110,6 +1114,10 @@
     let quickTimer = null;
     let logTimer = null;
     let currentEditImages = [];
+
+    function isSuperAdminEmail(email) {
+      return String(email || "").toLowerCase().trim() === SUPER_ADMIN_EMAIL;
+    }
 
     function applyThemeMode(mode) {
       const isDark = mode === "dark";
@@ -1349,6 +1357,18 @@
       const usersRef = ref(db, "allowed_users");
 
       try {
+        // Đảm bảo tài khoản gốc duc.hn@teko.vn luôn giữ quyền admin cao nhất
+        if (isSuperAdminEmail(user.email)) {
+          await update(ref(db, `allowed_users/${userKey}`), {
+            email: SUPER_ADMIN_EMAIL,
+            role: "admin",
+            isSuperAdmin: true
+          });
+          currentRole = "admin";
+          initAppUI();
+          return;
+        }
+
         const snap = await get(usersRef);
         if (!snap.exists()) {
           await set(ref(db, `allowed_users/${userKey}`), {
@@ -1382,8 +1402,11 @@
       document.getElementById("unauthorizedScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
 
+      const isSuper = isSuperAdminEmail(currentUser.email);
       document.getElementById("userEmailDisplay").textContent = currentUser.email;
-      document.getElementById("userRoleDisplay").textContent = currentRole;
+      const roleTagEl = document.getElementById("userRoleDisplay");
+      roleTagEl.textContent = isSuper ? "SUPER ADMIN" : currentRole;
+      roleTagEl.className = isSuper ? "role-tag-super" : "role-tag";
 
       const canEdit = currentRole === "admin" || currentRole === "editor";
       if (currentRole === "admin") {
@@ -2393,28 +2416,55 @@
     function renderAdminUsers() {
       const list = document.getElementById("adminUserList");
       if (!list) return;
-      list.innerHTML = Object.entries(allowedUsersMap).map(([key, u]) => {
-        const isSelf = u.email === currentUser?.email;
+
+      const entries = Object.entries(allowedUsersMap);
+      // Đưa tài khoản Super Admin gốc lên đầu danh sách
+      entries.sort((a, b) => {
+        if (isSuperAdminEmail(a[1]?.email)) return -1;
+        if (isSuperAdminEmail(b[1]?.email)) return 1;
+        return String(a[1]?.email || "").localeCompare(String(b[1]?.email || ""));
+      });
+
+      list.innerHTML = entries.map(([key, u]) => {
+        const userEmail = String(u?.email || "");
+        const isSuperAccount = isSuperAdminEmail(userEmail);
+        const isSelf = userEmail.toLowerCase().trim() === String(currentUser?.email || "").toLowerCase().trim();
+
+        let rightControlsHtml = "";
+        if (isSuperAccount) {
+          rightControlsHtml = `<span style="font-size:12px; color:var(--warning); font-weight:600;">👑 Admin gốc cao nhất (Đã khóa bảo vệ)</span>`;
+        } else if (isSelf) {
+          rightControlsHtml = `<span style="font-size:12px; color:var(--muted);">(Tài khoản đang đăng nhập)</span>`;
+        } else {
+          rightControlsHtml = `
+            <div style="display:flex; align-items:center; gap:6px;">
+              <select class="role-select-inline" onchange="changeAllowedUserRole('${key}', '${escapeHtml(userEmail)}', this.value)">
+                <option value="viewer" ${u.role === "viewer" ? "selected" : ""}>Viewer (Chỉ xem)</option>
+                <option value="editor" ${u.role === "editor" ? "selected" : ""}>Editor (Thêm/Sửa)</option>
+                <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin (Toàn quyền)</option>
+              </select>
+              <button class="btn btn-danger btn-sm" onclick="removeAllowedUser('${key}', '${escapeHtml(userEmail)}')">Xóa</button>
+            </div>
+          `;
+        }
+
         return `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; background:var(--surface-soft); border-radius:6px; border:1px solid var(--border); flex-wrap:wrap;">
-            <span><b>${escapeHtml(u.email)}</b> <span class="role-tag">${escapeHtml(u.role)}</span></span>
-            ${isSelf
-              ? `<span style="font-size:12px; color:var(--muted);">(Bạn — Admin gốc)</span>`
-              : `<div style="display:flex; align-items:center; gap:6px;">
-                  <select class="role-select-inline" onchange="changeAllowedUserRole('${key}', '${escapeHtml(u.email)}', this.value)">
-                    <option value="viewer" ${u.role === "viewer" ? "selected" : ""}>Viewer (Chỉ xem)</option>
-                    <option value="editor" ${u.role === "editor" ? "selected" : ""}>Editor (Thêm/Sửa)</option>
-                    <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin (Toàn quyền)</option>
-                  </select>
-                  <button class="btn btn-danger btn-sm" onclick="removeAllowedUser('${key}')">Xóa</button>
-                </div>`
-            }
+            <span>
+              <b>${escapeHtml(userEmail)}</b>
+              <span class="${isSuperAccount ? 'role-tag-super' : 'role-tag'}">${isSuperAccount ? 'SUPER ADMIN' : escapeHtml(u.role)}</span>
+            </span>
+            ${rightControlsHtml}
           </div>
         `;
       }).join("");
     }
 
     window.changeAllowedUserRole = async (key, email, newRole) => {
+      if (isSuperAdminEmail(email)) {
+        alert("⛔ Không thể thay đổi quyền của tài khoản Admin gốc!");
+        return;
+      }
       try {
         await update(ref(db, `allowed_users/${key}`), {
           role: newRole,
@@ -2430,6 +2480,10 @@
       const email = document.getElementById("newUserEmail").value.trim().toLowerCase();
       const role = document.getElementById("newUserRole").value;
       if (!email || !email.includes("@")) return alert("Email không hợp lệ!");
+      if (isSuperAdminEmail(email)) {
+        alert("Tài khoản này đã là Super Admin gốc mặc định!");
+        return;
+      }
       await set(ref(db, `allowed_users/${emailToKey(email)}`), {
         email,
         role,
@@ -2439,9 +2493,18 @@
       showToast(`✅ Đã cấp quyền ${role.toUpperCase()} cho ${email}`);
     };
 
-    window.removeAllowedUser = async (key) => {
-      if (!confirm("Thu hồi quyền truy cập của email này?")) return;
-      await remove(ref(db, `allowed_users/${key}`));
+    window.removeAllowedUser = async (key, email = "") => {
+      if (isSuperAdminEmail(email) || key === emailToKey(SUPER_ADMIN_EMAIL)) {
+        alert("⛔ Không thể xóa tài khoản Admin gốc!");
+        return;
+      }
+      if (!confirm(`Thu hồi quyền truy cập của ${email || "tài khoản này"}?`)) return;
+      try {
+        await remove(ref(db, `allowed_users/${key}`));
+        showToast(`🗑️ Đã xóa quyền truy cập của ${email}`);
+      } catch (e) {
+        alert("Lỗi khi xóa tài khoản: " + e.message);
+      }
     };
 
     window.exportToExcel = () => {
