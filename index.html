@@ -509,6 +509,21 @@
     textarea.input-box { min-height: 75px; resize: vertical; }
     textarea.input-lg { min-height: 115px; }
 
+    /* GOOGLE SHEETS ONLINE BOX TRONG IMPORT MODAL */
+    .gsheet-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .gsheet-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    @media (max-width: 650px) { .gsheet-row { grid-template-columns: 1fr; } }
+
     /* KHU VỰC UPLOAD & GALLERY NHIỀU HÌNH ẢNH */
     .image-upload-box {
       border: 2px dashed #cbd5e1;
@@ -672,7 +687,7 @@
       </div>
       <div class="header-actions">
         <button id="btnAdminPanel" class="btn btn-dark-outline hidden" onclick="openAdminModal()">⚙️ Quản lý Seller & Thành viên</button>
-        <button id="btnImportExcel" class="btn btn-dark-outline hidden" onclick="openImportModal()">📥 Import Excel / CSV</button>
+        <button id="btnImportExcel" class="btn btn-dark-outline hidden" onclick="openImportModal()">📥 Import Sheet / Excel</button>
         <button class="btn btn-dark-outline" onclick="exportToExcel()">📤 Export Excel</button>
         <div class="user-pill">
           <span id="userEmailDisplay">...</span>
@@ -968,26 +983,37 @@
     </div>
   </div>
 
-  <!-- MODAL 4: IMPORT EXCEL / CSV -->
+  <!-- MODAL 4: IMPORT GOOGLE SHEETS ONLINE / EXCEL / CSV -->
   <div id="importModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('importModal')">
     <div class="modal">
       <div class="modal-header">
-        <h3>📥 Import dữ liệu từ file Excel / CSV</h3>
+        <h3>📥 Lấy dữ liệu từ Google Sheets Online hoặc File Excel / CSV</h3>
         <button class="btn btn-outline btn-sm" onclick="closeModal('importModal')">✕</button>
       </div>
       <div class="modal-body">
-        <p style="font-size:13px; color:var(--muted);">
-          Hỗ trợ file <b>.csv (UTF-8 chuẩn tiếng Việt)</b> và <b>.xlsx / .xls</b> (tự nhận diện <b>dòng gạch ngang chữ → Rule cũ</b> và bóc link từ cột <b>Tài liệu</b>).
-        </p>
+        <!-- CÁCH 1: DÁN LINK GOOGLE SHEETS TRỰC TIẾP -->
+        <div class="gsheet-box">
+          <div style="font-weight:700; color:#166534; font-size:13.5px;">🌐 Cách 1: Lấy trực tiếp từ Link Google Sheets Online (Giữ nguyên chữ gạch ngang & link)</div>
+          <div style="font-size:12px; color:#15803d; margin-top:2px;">
+            Bật chia sẻ file Google Sheets ở chế độ <b>"Bất kỳ ai có đường liên kết đều có thể xem"</b>, sau đó dán link vào bên dưới:
+          </div>
+          <div class="gsheet-row">
+            <input type="url" id="googleSheetUrlInput" class="input-box" placeholder="https://docs.google.com/spreadsheets/d/1AbC.../edit#gid=0" />
+            <button type="button" id="btnFetchGoogleSheet" class="btn btn-success" onclick="fetchGoogleSheetOnline()">🌐 Tải dữ liệu từ Sheet</button>
+          </div>
+        </div>
+
+        <div style="text-align:center; font-size:12px; color:var(--muted); font-weight:600;">— HOẶC CHỌN FILE TỪ MÁY TÍNH —</div>
+
         <div class="form-grid-3">
           <div class="form-group">
-            <label>1. Chọn file (.xlsx, .xls, .csv) *</label>
+            <label>1. Chọn file (.xlsx, .xls, .csv)</label>
             <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="input-box" onchange="handleExcelUpload()" />
           </div>
           <div class="form-group">
             <label>2. Chọn Tab (Sheet) *</label>
             <select id="importSheetSelect" class="input-box" onchange="parseSelectedSheet()" disabled>
-              <option value="">-- Chưa tải file --</option>
+              <option value="">-- Chưa tải dữ liệu --</option>
             </select>
           </div>
           <div class="form-group">
@@ -996,7 +1022,7 @@
           </div>
         </div>
         <div id="importPreviewBox" style="background:#f8fafc; padding:12px; border-radius:6px; border:1px solid var(--border); font-size:13px; overflow-x:auto;">
-          Chưa chọn file nào.
+          Dán link Google Sheets ở trên hoặc chọn file từ máy tính để xem trước.
         </div>
       </div>
       <div class="modal-footer">
@@ -1402,7 +1428,6 @@
       });
     }
 
-    // ĐỔI TRẠNG THÁI RULE MỚI / RULE CŨ NHANH 1-CLICK
     window.quickToggleOutdated = async (id) => {
       const item = allIssues.find(x => x.id === id);
       if (!item) return;
@@ -1610,7 +1635,7 @@
       try {
         await remove(ref(db, "issues"));
         closeModal("adminModal");
-        showToast("🗑️ Đã xóa sạch toàn bộ dữ liệu! Bạn có thể bấm Import Excel / CSV ngay bây giờ.");
+        showToast("🗑️ Đã xóa sạch toàn bộ dữ liệu! Bạn có thể bấm Import Sheet / Excel ngay bây giờ.");
       } catch (e) {
         alert("Lỗi khi xóa dữ liệu: " + e.message);
       } finally {
@@ -1851,7 +1876,7 @@
             <div class="result-card-top">
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span class="badge-seller">${escapeHtml(item.seller || "PVU")}</span>
-                <span style="font-weight:700; color:var(--primary);">${escapeHtml(item.module || "Chung")}</span>
+                ${item.module ? `<span style="font-weight:700; color:var(--primary);">${escapeHtml(item.module)}</span>` : ""}
                 ${menuTrail ? `<span class="menu-badge">📂 ${escapeHtml(menuTrail)}</span>` : ""}
                 ${item.date ? `<span class="author-badge">📅 ${escapeHtml(item.date)}</span>` : ""}
                 ${normQuery ? `<span class="match-badge">Độ khớp ~${pct}%</span>` : ""}
@@ -2346,25 +2371,84 @@
     };
 
     // ==========================================
-    // IMPORT EXCEL / CSV (UTF-8 CHUẨN CHO CSV + GẠCH NGANG CHO XLSX)
+    // IMPORT TỪ GOOGLE SHEETS ONLINE / EXCEL / CSV
     // ==========================================
     window.openImportModal = () => {
       const sel = document.getElementById("importSellerSelect");
-      sel.innerHTML = `<option value="AUTO">✨ Tự động tách Seller theo cột Tab_Goc</option>` +
+      sel.innerHTML = `<option value="AUTO">✨ Tự động tách Seller theo tên Tab / cột Tab_Goc</option>` +
         sellersList.map(s => `<option value="${s}">Gán cố định cho Seller: ${s}</option>`).join("");
       sel.value = "AUTO";
 
       const sheetSel = document.getElementById("importSheetSelect");
-      sheetSel.innerHTML = `<option value="">-- Chưa tải file --</option>`;
+      sheetSel.innerHTML = `<option value="">-- Chưa tải dữ liệu --</option>`;
       sheetSel.disabled = true;
 
+      document.getElementById("googleSheetUrlInput").value = localStorage.getItem("kb_last_gsheet_url") || "";
       document.getElementById("excelFileInput").value = "";
-      document.getElementById("importPreviewBox").textContent = "Chưa chọn file nào.";
+      document.getElementById("importPreviewBox").textContent = "Dán link Google Sheets ở trên hoặc chọn file từ máy tính để xem trước.";
       document.getElementById("btnConfirmImport").classList.add("hidden");
       currentFileBuffer = null;
       currentFileIsCsv = false;
       parsedImportRows = [];
       openModal("importModal");
+    };
+
+    // TẢI TRỰC TIẾP GOOGLE SHEETS ONLINE DƯỚI DẠNG XLSX
+    window.fetchGoogleSheetOnline = async () => {
+      const rawUrl = document.getElementById("googleSheetUrlInput").value.trim();
+      if (!rawUrl) {
+        alert("Vui lòng dán đường link Google Sheets của bạn vào ô!");
+        return;
+      }
+
+      const idMatch = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (!idMatch) {
+        alert("Link Google Sheets không hợp lệ. Link chuẩn có dạng:\nhttps://docs.google.com/spreadsheets/d/MA_ID_FILE/edit...");
+        return;
+      }
+
+      const sheetId = idMatch[1];
+      const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=xlsx`;
+      localStorage.setItem("kb_last_gsheet_url", rawUrl);
+
+      const btn = document.getElementById("btnFetchGoogleSheet");
+      const previewBox = document.getElementById("importPreviewBox");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang kết nối Google Sheets...";
+      previewBox.textContent = "⏳ Đang tải toàn bộ các tab từ Google Sheets (giữ nguyên định dạng gạch ngang & link)...";
+
+      try {
+        const response = await fetch(exportUrl);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} — Hãy kiểm tra file Google Sheets đã bật chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem" chưa.`);
+        }
+        const contentType = response.headers.get("content-type") || "";
+        if (contentType.includes("text/html")) {
+          throw new Error("Google Sheets đang yêu cầu đăng nhập. Vui lòng mở file Google Sheets > bấm Chia sẻ (Share) > chọn 'Bất kỳ ai có đường liên kết (Anyone with the link) — Người xem'.");
+        }
+
+        const buffer = await response.arrayBuffer();
+        currentFileBuffer = buffer;
+        currentFileIsCsv = false;
+
+        const metaWb = XLSX.read(currentFileBuffer, { type: "array", bookSheets: true });
+        const sheetSel = document.getElementById("importSheetSelect");
+        sheetSel.innerHTML = metaWb.SheetNames.map(name =>
+          `<option value="${escapeHtml(name)}">📑 ${escapeHtml(name)}</option>`
+        ).join("");
+        sheetSel.disabled = false;
+
+        const preferred = metaWb.SheetNames.find(n => normalizeText(n).includes("nhat ky"));
+        if (preferred) sheetSel.value = preferred;
+
+        parseSelectedSheet();
+        showToast(`✅ Đã tải thành công ${metaWb.SheetNames.length} tab từ Google Sheets!`);
+      } catch (err) {
+        previewBox.innerHTML = `<span style="color:var(--danger); font-weight:600;">❌ Không thể tải trực tiếp từ Google Sheets:</span><br>${escapeHtml(err.message)}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🌐 Tải dữ liệu từ Sheet";
+      }
     };
 
     window.handleExcelUpload = () => {
@@ -2499,8 +2583,9 @@
             const isRowOutdated = symInfo.fullStrike || solInfo.fullStrike || (rowFullStrikeCount >= 2);
             if (isRowOutdated) outdatedDetectedCount++;
 
+            // Tự nhận diện Seller từ cột Tab_Goc hoặc từ chính tên Tab đang chọn trên Google Sheets
             const detectedSeller = sellerMode === "AUTO"
-              ? (tabInfo.text ? detectSellerFromTab(tabInfo.text) : (selectedSeller !== "ALL" ? selectedSeller : "PVU"))
+              ? (tabInfo.text ? detectSellerFromTab(tabInfo.text) : (sheetName !== "Sheet1" ? detectSellerFromTab(sheetName) : (selectedSeller !== "ALL" ? selectedSeller : "PVU")))
               : sellerMode;
 
             const cleanText = (t) => isRowOutdated ? t.replace(/~~/g, "") : t;
@@ -2573,10 +2658,10 @@
             <tr style="${row.outdated ? 'background:#fffbeb; text-decoration:line-through; color:#64748b;' : ''}">
               <td style="text-decoration:none;"><span class="badge-seller">${escapeHtml(row.seller)}</span> ${row.outdated ? '<span class="badge-old">Rule cũ</span>' : ''}</td>
               <td>${escapeHtml(row.date || "-")}</td>
-              <td>${escapeHtml(row.module)}</td>
+              <td>${escapeHtml(row.module || "-")}</td>
               <td>${escapeHtml(row.mainMenu || "-")}</td>
               <td>${escapeHtml(row.author || "-")}</td>
-              <td>${renderFormattedText((row.symptom || "").slice(0, 55))}</td>
+              <td>${renderFormattedText((row.symptom || row.solution || "").slice(0, 55))}</td>
             </tr>
           `).join("");
 
@@ -2586,13 +2671,13 @@
               (Phát hiện <b style="color:#b45309;">${outdatedDetectedCount} dòng gạch ngang → Rule cũ</b> • Bỏ qua <b>${skippedEmptyTemplates} mẫu trống</b>) — ${summaryBadges}
             </div>
             <table class="preview-mini-table">
-              <thead><tr><th>Seller / Trạng thái</th><th>Ngày</th><th>2. Hệ thống</th><th>Menu chính</th><th>Tên NV</th><th>1. KH báo lỗi</th></tr></thead>
+              <thead><tr><th>Seller / Trạng thái</th><th>Ngày</th><th>2. Hệ thống</th><th>Menu chính</th><th>Tên NV</th><th>Nội dung mẫu</th></tr></thead>
               <tbody>${sampleHtml}</tbody>
             </table>
           `;
           document.getElementById("btnConfirmImport").classList.remove("hidden");
         } catch (err) {
-          previewBox.innerHTML = `❌ Lỗi đọc file: ${escapeHtml(err.message)}`;
+          previewBox.innerHTML = `❌ Lỗi đọc dữ liệu: ${escapeHtml(err.message)}`;
         }
       }, 50);
     };
@@ -2630,7 +2715,7 @@
         }
 
         closeModal("importModal");
-        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng.`);
+        showToast(`🚀 Hoàn tất! Đã import ${parsedImportRows.length} dòng lên Firebase.`);
       } catch (err) {
         alert("Lỗi khi đẩy dữ liệu lên Firebase: " + err.message);
       } finally {
