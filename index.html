@@ -445,7 +445,7 @@
     }
     table {
       width: 100%;
-      min-width: 1460px;
+      min-width: 1560px;
       table-layout: fixed;
       border-collapse: collapse;
       text-align: left;
@@ -517,6 +517,40 @@
     .doc-link-btn:hover { text-decoration: underline; }
     .cell-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
     .cell-actions .btn-sm { justify-content: center; width: 100%; }
+
+    /* THUMBNAIL ẢNH TRONG CỘT HÌNH ẢNH CỦA BẢNG */
+    .table-img-list {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .table-thumb-img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      background: var(--surface-muted);
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .table-thumb-img:hover {
+      transform: scale(1.06);
+      border-color: var(--primary);
+    }
+    .table-img-more {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 5px;
+      background: var(--badge-img-bg);
+      color: var(--badge-img-text);
+      font-size: 11px;
+      font-weight: 700;
+    }
 
     .pagination-bar {
       display: flex;
@@ -861,20 +895,21 @@
             <thead>
               <tr>
                 <th style="width: 5.5%;">Seller</th>
-                <th style="width: 7%;">Ngày</th>
-                <th style="width: 9%;">Hệ thống</th>
-                <th style="width: 9%;">Menu chính</th>
-                <th style="width: 9%;">Menu con</th>
-                <th style="width: 15.5%;">KH báo lỗi</th>
-                <th style="width: 17%;">Check & Xử lý</th>
-                <th style="width: 8%;">Tên nhân viên</th>
-                <th style="width: 6%;">Đầu mối</th>
+                <th style="width: 6.5%;">Ngày</th>
+                <th style="width: 8.5%;">Hệ thống</th>
+                <th style="width: 8.5%;">Menu chính</th>
+                <th style="width: 8.5%;">Menu con</th>
+                <th style="width: 14.5%;">KH báo lỗi</th>
+                <th style="width: 15.5%;">Check & Xử lý</th>
+                <th style="width: 7%;">Hình ảnh</th>
+                <th style="width: 7.5%;">Tên nhân viên</th>
+                <th style="width: 5.5%;">Đầu mối</th>
                 <th style="width: 4.5%;">Tài liệu</th>
-                <th style="width: 9.5%;">Thao tác</th>
+                <th style="width: 8%;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="tableBody">
-              <tr><td colspan="11" style="text-align:center; padding: 24px; color: var(--muted);">Đang đồng bộ dữ liệu từ Firebase...</td></tr>
+              <tr><td colspan="12" style="text-align:center; padding: 24px; color: var(--muted);">Đang đồng bộ dữ liệu từ Firebase...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1357,7 +1392,6 @@
       const usersRef = ref(db, "allowed_users");
 
       try {
-        // Đảm bảo tài khoản gốc duc.hn@teko.vn luôn giữ quyền admin cao nhất
         if (isSuperAdminEmail(user.email)) {
           await update(ref(db, `allowed_users/${userKey}`), {
             email: SUPER_ADMIN_EMAIL,
@@ -1467,7 +1501,7 @@
             notes: auto ? (auto.notes || "") : (raw.notes || ""),
             author: cleanAuthor,
             docLink: sanitizeUrl(raw.docLink),
-            images: Array.isArray(raw.images) ? raw.images : []
+            images: Array.isArray(raw.images) ? raw.images.filter(Boolean) : []
           };
           item._normMod = normalizeText(`${item.module} ${item.mainMenu} ${item.subMenu}`);
           item._normSym = normalizeText(item.symptom.replace(/~~/g, ""));
@@ -2038,6 +2072,29 @@
       container.innerHTML = html;
     }
 
+    function renderTableImagesCell(images) {
+      if (!Array.isArray(images) || images.length === 0) return "-";
+      const previewImgs = images.slice(0, 2);
+      const extraCount = images.length - previewImgs.length;
+
+      return `
+        <div class="table-img-list">
+          ${previewImgs.map((src, idx) => `
+            <img
+              src="${escapeHtml(src)}"
+              alt="Ảnh ${idx + 1}"
+              class="table-thumb-img"
+              loading="lazy"
+              title="Bấm để phóng to ảnh"
+              onclick="event.stopPropagation(); openLightbox('${escapeHtml(src)}')"
+              onerror="this.style.display='none'"
+            />
+          `).join("")}
+          ${extraCount > 0 ? `<span class="table-img-more" title="Còn ${extraCount} ảnh nữa — bấm vào dòng để xem tất cả">+${extraCount}</span>` : ""}
+        </div>
+      `;
+    }
+
     window.renderLogTable = () => {
       syncClearButtonVisibility("logSearchInput", "btnClearLogSearch");
       const q = normalizeText(document.getElementById("logSearchInput").value.trim());
@@ -2092,7 +2149,7 @@
       renderPaginationButtons(totalPages);
 
       if (pageItems.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:28px; color:var(--muted);">Không tìm thấy case nào khớp điều kiện lọc.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:28px; color:var(--muted);">Không tìm thấy case nào khớp điều kiện lọc.</td></tr>`;
         return;
       }
 
@@ -2100,7 +2157,6 @@
       tbody.innerHTML = pageItems.map(item => {
         const isOutdated = item.outdated === true || item.outdated === "true";
         const solText = item.solution || item.checkGuide || item.cause || "";
-        const imgCount = item.images ? item.images.length : 0;
         const strikeClass = isOutdated ? "strike-row-cell" : "";
 
         return `
@@ -2115,9 +2171,9 @@
             <td class="cell-meta ${strikeClass}">${escapeHtml(item.subMenu || "-")}</td>
             <td class="cell-symptom ${strikeClass}">
               <div class="clamp-3">${renderFormattedText(item.symptom || "-")}</div>
-              ${imgCount > 0 ? `<div style="margin-top:4px;"><span class="img-count-badge">🖼️ ${imgCount} ảnh</span></div>` : ""}
             </td>
             <td class="cell-solution ${strikeClass}"><div class="clamp-3">${renderFormattedText(solText)}</div></td>
+            <td class="cell-meta">${renderTableImagesCell(item.images)}</td>
             <td class="cell-meta ${strikeClass}">${item.author ? `👤 ${escapeHtml(item.author)}` : "-"}</td>
             <td class="cell-meta ${strikeClass}">${item.contact ? `💬 ${escapeHtml(item.contact)}` : "-"}</td>
             <td class="cell-meta" onclick="event.stopPropagation()">
@@ -2418,7 +2474,6 @@
       if (!list) return;
 
       const entries = Object.entries(allowedUsersMap);
-      // Đưa tài khoản Super Admin gốc lên đầu danh sách
       entries.sort((a, b) => {
         if (isSuperAdminEmail(a[1]?.email)) return -1;
         if (isSuperAdminEmail(b[1]?.email)) return 1;
@@ -2525,6 +2580,7 @@
         "Ghi chú": (x.notes || "").replace(/~~/g, ""),
         "Đầu mối": x.contact || "",
         "Tài liệu": x.docLink || "",
+        "Link hình ảnh": Array.isArray(x.images) ? x.images.join("\n") : "",
         "Số lượng ảnh": x.images ? x.images.length : 0,
         "Trạng thái": x.outdated ? "Rule cũ" : "Đang áp dụng"
       }));
