@@ -6,18 +6,18 @@
   <title>Support Team Log</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #0b1220;
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
       --text: #f8fafc;
       --muted: #94a3b8;
       --border: #334155;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --danger: #ef4444;
-      --danger-hover: #dc2626;
-      --success: #22c55e;
-      --warning: #f59e0b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --warning: #d97706;
+      --accent: #0ea5e9;
     }
 
     * { box-sizing: border-box; }
@@ -30,7 +30,7 @@
     }
 
     .container {
-      max-width: 1200px;
+      max-width: 1240px;
       margin: 0 auto;
       padding: 20px;
     }
@@ -54,17 +54,17 @@
       border-radius: 8px;
       border: 1px solid var(--border);
       padding: 8px 12px;
-      background: var(--panel-2);
+      background: var(--panel);
       color: var(--text);
     }
 
     button {
       cursor: pointer;
-      background: var(--panel);
+      background: var(--panel-2);
       transition: background 0.15s ease, opacity 0.15s ease;
     }
 
-    button:hover:not(:disabled) { background: #293548; }
+    button:hover:not(:disabled) { background: #2d3b52; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .btn-primary {
@@ -100,19 +100,26 @@
 
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
       gap: 16px;
+    }
+
+    .seller-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
     }
 
     .seller-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      background: var(--panel-2);
+      background: var(--bg);
     }
 
     .badge {
@@ -121,35 +128,40 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
-      background: rgba(148, 163, 184, 0.18);
+      background: rgba(148, 163, 184, 0.16);
       color: #e2e8f0;
     }
 
+    .badge-seller {
+      background: rgba(14, 165, 233, 0.18);
+      color: #7dd3fc;
+    }
+
     .badge-locked {
-      background: rgba(245, 158, 11, 0.18);
+      background: rgba(217, 119, 6, 0.2);
       color: #fbbf24;
     }
 
     .badge-pvu {
-      background: rgba(59, 130, 246, 0.2);
+      background: rgba(37, 99, 235, 0.22);
       color: #93c5fd;
     }
 
     .badge-outdated {
-      background: rgba(239, 68, 68, 0.2);
+      background: rgba(220, 38, 38, 0.2);
       color: #fca5a5;
     }
 
     .issue-card {
       border: 1px solid var(--border);
-      background: var(--panel-2);
+      background: var(--bg);
       border-radius: 10px;
       padding: 14px;
       margin-bottom: 12px;
     }
 
     .issue-card.outdated {
-      opacity: 0.78;
+      opacity: 0.8;
       border-style: dashed;
     }
 
@@ -157,6 +169,7 @@
       font-weight: 700;
       font-size: 16px;
       margin-bottom: 6px;
+      white-space: pre-line;
     }
 
     .hidden { display: none !important; }
@@ -165,7 +178,7 @@
       position: fixed;
       right: 18px;
       bottom: 18px;
-      max-width: 380px;
+      max-width: 390px;
       background: #020617;
       border: 1px solid var(--border);
       color: var(--text);
@@ -199,22 +212,20 @@
       <div class="grid-2">
         <!-- Quản lý Seller -->
         <section class="card">
-          <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-            <div>
-              <h2>Quản lý Seller</h2>
-              <div class="muted">Seller <strong>CHUNG</strong> mặc định không xóa được; Seller <strong>PVU</strong> được phép xóa.</div>
-            </div>
+          <h2>Quản lý Seller</h2>
+          <div class="muted">
+            Seller <strong>CHUNG</strong> mặc định không xóa được; Seller <strong>PVU</strong> được phép xóa.
           </div>
 
-          <form id="addSellerForm" class="row" style="margin-bottom: 12px;">
-            <input type="text" id="newSellerName" placeholder="Tên Seller mới (VD: FPT, TGDD...)" style="flex: 1; min-width: 180px;" required />
+          <form id="addSellerForm" class="row" style="margin-top: 12px;">
+            <input type="text" id="newSellerName" placeholder="Tên Seller mới (VD: FPT, TGDD, PVU...)" style="flex: 1; min-width: 180px;" required />
             <button type="submit" id="btnAddSeller" class="btn-primary">+ Thêm Seller</button>
           </form>
 
-          <div id="sellerList" class="row" style="flex-direction: column; align-items: stretch;"></div>
+          <div id="sellerList" class="seller-grid"></div>
         </section>
 
-        <!-- Lọc & Thêm Case -->
+        <!-- Thêm Case mới -->
         <section class="card">
           <h2>Thêm Case mới</h2>
           <form id="addIssueForm" class="row" style="flex-direction: column; align-items: stretch; margin-top: 12px;">
@@ -272,18 +283,17 @@
       onValue
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    // TODO: Điền đầy đủ thông tin Firebase Web Config của dự án support-team-log
     const firebaseConfig = {
-  apiKey: "AIzaSyANynvK75RwBE-2vH0GB6WsvSYcG8C8Ewg",
-  authDomain: "support-team-log.firebaseapp.com",
-  databaseURL: "https://support-team-log-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "support-team-log",
-  storageBucket: "support-team-log.firebasestorage.app",
-  messagingSenderId: "298755969272",
-  appId: "1:298755969272:web:d8718e217bcc0ea627ab0d"
-};
+      apiKey: "AIzaSyANynvK75RwBE-2vH0GB6WsvSYcG8C8Ewg",
+      authDomain: "support-team-log.firebaseapp.com",
+      databaseURL: "https://support-team-log-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "support-team-log",
+      storageBucket: "support-team-log.firebasestorage.app",
+      messagingSenderId: "298755969272",
+      appId: "1:298755969272:web:d8718e217bcc0ea627ab0d"
+    };
 
-    // Quy tắc xóa Seller: CHUNG mặc định không xóa được; PVU luôn được phép xóa
+    // Rule xóa Seller: CHUNG mặc định không xóa được; PVU luôn được phép xóa
     const LOCKED_SELLERS = ["chung"];
     const ALWAYS_DELETABLE_SELLERS = ["pvu"];
 
@@ -365,45 +375,65 @@
         .replace(/"/g, "&quot;");
     }
 
-    function renderSellers() {
-      const entries = Object.entries(sellersData || {})
-        .map(([key, val]) => ({
-          key,
-          name: String(val?.name || key).trim()
-        }))
-        .filter(item => item.name);
+    function getAllSellers() {
+      const map = new Map();
 
-      // Đảm bảo CHUNG luôn hiển thị dù chưa có trong node sellers
-      if (!entries.some(e => normalizeSellerName(e.name) === "chung")) {
-        entries.unshift({ key: "CHUNG", name: "CHUNG" });
-      }
-
-      entries.sort((a, b) => {
-        if (normalizeSellerName(a.name) === "chung") return -1;
-        if (normalizeSellerName(b.name) === "chung") return 1;
-        return a.name.localeCompare(b.name, "vi");
+      // 1. Lấy từ node sellers trên Firebase
+      Object.entries(sellersData || {}).forEach(([key, val]) => {
+        const name = String(val?.name || key).trim();
+        if (!name) return;
+        const norm = normalizeSellerName(name);
+        if (!map.has(norm)) {
+          map.set(norm, { key, name, fromNode: true });
+        }
       });
 
+      // 2. Gom thêm các Seller đang xuất hiện trong issues nếu chưa có trong node sellers
+      Object.values(issuesData || {}).forEach(item => {
+        const name = String(item?.seller || "").trim();
+        if (!name) return;
+        const norm = normalizeSellerName(name);
+        if (!map.has(norm)) {
+          map.set(norm, { key: sanitizeSellerKey(name), name, fromNode: false });
+        }
+      });
+
+      // 3. Luôn đảm bảo có CHUNG
+      if (!map.has("chung")) {
+        map.set("chung", { key: "CHUNG", name: "CHUNG", fromNode: false });
+      }
+
+      return Array.from(map.values()).sort((a, b) => {
+        if (normalizeSellerName(a.name) === "chung") return -1;
+        if (normalizeSellerName(b.name) === "chung") return 1;
+        if (normalizeSellerName(a.name) === "pvu") return -1;
+        if (normalizeSellerName(b.name) === "pvu") return 1;
+        return a.name.localeCompare(b.name, "vi");
+      });
+    }
+
+    function renderSellers() {
+      const sellers = getAllSellers();
       const currentFilter = els.filterSellerSelect.value || "ALL";
       const currentIssueSeller = els.issueSellerSelect.value;
 
-      els.issueSellerSelect.innerHTML = entries
+      els.issueSellerSelect.innerHTML = sellers
         .map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`)
         .join("");
 
-      if (currentIssueSeller && entries.some(e => e.name === currentIssueSeller)) {
+      if (currentIssueSeller && sellers.some(e => e.name === currentIssueSeller)) {
         els.issueSellerSelect.value = currentIssueSeller;
       }
 
       els.filterSellerSelect.innerHTML =
         `<option value="ALL">Tất cả Seller</option>` +
-        entries.map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join("");
+        sellers.map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join("");
 
-      if (currentFilter === "ALL" || entries.some(e => e.name === currentFilter)) {
+      if (currentFilter === "ALL" || sellers.some(e => e.name === currentFilter)) {
         els.filterSellerSelect.value = currentFilter;
       }
 
-      els.sellerList.innerHTML = entries
+      els.sellerList.innerHTML = sellers
         .map(s => {
           const norm = normalizeSellerName(s.name);
           const isLockedChung = LOCKED_SELLERS.includes(norm);
@@ -412,16 +442,16 @@
 
           let statusBadge = "";
           if (isLockedChung) {
-            statusBadge = `<span class="badge badge-locked">Mặc định - Không thể xóa</span>`;
+            statusBadge = `<span class="badge badge-locked">Không xóa</span>`;
           } else if (isPvu) {
-            statusBadge = `<span class="badge badge-pvu">Cho phép xóa</span>`;
+            statusBadge = `<span class="badge badge-pvu">Xóa được</span>`;
           }
 
           return `
             <div class="seller-item">
-              <div class="row">
+              <div>
                 <strong>${escapeHtml(s.name)}</strong>
-                ${statusBadge}
+                ${statusBadge ? `<div style="margin-top: 4px;">${statusBadge}</div>` : ""}
               </div>
               <button
                 type="button"
@@ -440,6 +470,17 @@
 
       els.btnAddSeller.disabled = !canEditData();
       els.btnAddIssue.disabled = !canEditData();
+    }
+
+    function getDisplayTitle(item) {
+      const sym = String(item.symptom || "").trim();
+      if (sym) return sym;
+      const sol = String(item.solution || "").trim();
+      if (sol) {
+        const firstLine = sol.split("\n").map(x => x.trim()).find(Boolean) || sol;
+        return firstLine.length > 140 ? firstLine.slice(0, 140) + "..." : firstLine;
+      }
+      return "(Không có triệu chứng)";
     }
 
     function renderIssues() {
@@ -475,28 +516,32 @@
       }
 
       els.issueList.innerHTML = items
-        .map(item => `
-          <div class="issue-card ${item.outdated ? "outdated" : ""}">
-            <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
-              <div class="row">
-                <span class="badge">${escapeHtml(item.seller || "CHUNG")}</span>
-                ${item.module ? `<span class="badge">${escapeHtml(item.module)}</span>` : ""}
-                ${item.outdated ? `<span class="badge badge-outdated">Rule cũ</span>` : ""}
+        .map(item => {
+          const title = getDisplayTitle(item);
+          const showSolution = String(item.solution || "").trim() && String(item.solution || "").trim() !== title;
+          return `
+            <div class="issue-card ${item.outdated ? "outdated" : ""}">
+              <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
+                <div class="row">
+                  <span class="badge badge-seller">${escapeHtml(item.seller || "CHUNG")}</span>
+                  ${item.module ? `<span class="badge">${escapeHtml(item.module)}</span>` : ""}
+                  ${item.outdated ? `<span class="badge badge-outdated">Rule cũ</span>` : ""}
+                </div>
+                <button
+                  type="button"
+                  class="btn-danger btn-delete-issue"
+                  data-issue-id="${escapeHtml(item.id)}"
+                  ${canEditData() ? "" : "disabled"}
+                >
+                  Xóa Case
+                </button>
               </div>
-              <button
-                type="button"
-                class="btn-danger btn-delete-issue"
-                data-issue-id="${escapeHtml(item.id)}"
-                ${canEditData() ? "" : "disabled"}
-              >
-                Xóa Case
-              </button>
+              <div class="issue-title">${escapeHtml(title)}</div>
+              ${showSolution ? `<div style="white-space: pre-line; margin-bottom: 8px; color: #cbd5e1;">${escapeHtml(item.solution)}</div>` : ""}
+              ${item.docLink ? `<div><a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" style="color: #7dd3fc;">Mở tài liệu</a></div>` : ""}
             </div>
-            <div class="issue-title">${escapeHtml(item.symptom || "(Không có triệu chứng)")}</div>
-            ${item.solution ? `<div style="white-space: pre-line; margin-bottom: 8px;">${escapeHtml(item.solution)}</div>` : ""}
-            ${item.docLink ? `<div><a href="${escapeHtml(item.docLink)}" target="_blank" rel="noopener noreferrer" style="color: #93c5fd;">Mở tài liệu</a></div>` : ""}
-          </div>
-        `)
+          `;
+        })
         .join("");
     }
 
@@ -648,6 +693,7 @@
 
         onValue(ref(db, "issues"), (iSnap) => {
           issuesData = iSnap.val() || {};
+          renderSellers();
           renderIssues();
         });
       });
