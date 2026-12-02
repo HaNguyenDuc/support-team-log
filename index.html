@@ -2525,7 +2525,7 @@
             const itemObj = {
               seller: detectedSeller,
               date: formatExcelDate(dateInfo.text.replace(/~~/g, "")),
-              module: (parsed9?.system || modInfo.text || tabInfo.text || sheetName).replace(/~~/g, ""),
+              module: (parsed9?.system || modInfo.text || "").replace(/~~/g, ""),
               mainMenu: mainMenuInfo.text.replace(/~~/g, ""),
               subMenu: subMenuInfo.text.replace(/~~/g, ""),
               author: authorInfo.text.replace(/~~/g, ""),
