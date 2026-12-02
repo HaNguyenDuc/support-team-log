@@ -977,7 +977,7 @@
       </div>
       <div class="modal-body">
         <p style="font-size:13px; color:var(--muted);">
-          Dùng file <b>.xlsx / .xls</b> để hệ thống tự động nhận diện <b>các dòng bị gạch ngang chữ → liệt vào Rule cũ</b>, giữ nguyên hiệu ứng gạch ngang và bóc link từ cột <b>Tài liệu</b>.
+          Hỗ trợ file <b>.csv (UTF-8 chuẩn tiếng Việt)</b> và <b>.xlsx / .xls</b> (tự nhận diện <b>dòng gạch ngang chữ → Rule cũ</b> và bóc link từ cột <b>Tài liệu</b>).
         </p>
         <div class="form-grid-3">
           <div class="form-group">
@@ -1046,6 +1046,7 @@
     const LOG_PAGE_SIZE = 50;
     let allowedUsersMap = {};
     let currentFileBuffer = null;
+    let currentFileIsCsv = false;
     let parsedImportRows = [];
     let quickTimer = null;
     let logTimer = null;
@@ -1401,7 +1402,7 @@
       });
     }
 
-    // ĐỔI TRẠNG THÁI RULE MỚI / RULE CŨ NHANH 1-CLICK (KHÔNG CẦN NHẬP LẠI NỘI DUNG)
+    // ĐỔI TRẠNG THÁI RULE MỚI / RULE CŨ NHANH 1-CLICK
     window.quickToggleOutdated = async (id) => {
       const item = allIssues.find(x => x.id === id);
       if (!item) return;
@@ -2132,7 +2133,7 @@
         toggleBtn.textContent = isOutdated ? "✅ Khôi phục thành Rule mới" : "🔄 Chuyển thành Rule cũ";
         toggleBtn.onclick = async () => {
           await quickToggleOutdated(id);
-          openDetailModal(id); // Cập nhật lại trạng thái ngay trong modal đang mở
+          openDetailModal(id);
         };
       } else {
         editBtn.classList.add("hidden");
@@ -2226,7 +2227,6 @@
         updatedBy: currentUser.email
       };
 
-      // Chỉ yêu cầu nhập nội dung khi tạo case mới hoàn toàn; khi chỉnh sửa case cũ cho phép lưu ngay kể cả khi chỉ đổi trạng thái Rule mới/cũ
       if (!id && !payload.symptom && !payload.solution && !payload.checkGuide) {
         alert("Vui lòng nhập ít nhất nội dung lỗi hoặc cách xử lý cho case mới!");
         return;
@@ -2346,7 +2346,7 @@
     };
 
     // ==========================================
-    // IMPORT EXCEL / CSV
+    // IMPORT EXCEL / CSV (UTF-8 CHUẨN CHO CSV + GẠCH NGANG CHO XLSX)
     // ==========================================
     window.openImportModal = () => {
       const sel = document.getElementById("importSellerSelect");
@@ -2362,6 +2362,7 @@
       document.getElementById("importPreviewBox").textContent = "Chưa chọn file nào.";
       document.getElementById("btnConfirmImport").classList.add("hidden");
       currentFileBuffer = null;
+      currentFileIsCsv = false;
       parsedImportRows = [];
       openModal("importModal");
     };
@@ -2371,14 +2372,18 @@
       if (!file) return;
 
       const previewBox = document.getElementById("importPreviewBox");
-      previewBox.textContent = "⏳ Đang đọc cấu trúc file và định dạng chữ gạch ngang...";
+      previewBox.textContent = "⏳ Đang đọc cấu trúc file và định dạng tiếng Việt UTF-8...";
+      currentFileIsCsv = file.name.toLowerCase().endsWith(".csv");
 
       const reader = new FileReader();
       reader.onload = (e) => {
         setTimeout(() => {
           try {
             currentFileBuffer = e.target.result;
-            const metaWb = XLSX.read(currentFileBuffer, { type: "array", bookSheets: true });
+            const metaWb = currentFileIsCsv
+              ? XLSX.read(currentFileBuffer, { type: "string", bookSheets: true })
+              : XLSX.read(currentFileBuffer, { type: "array", bookSheets: true });
+
             const sheetSel = document.getElementById("importSheetSelect");
             sheetSel.innerHTML = metaWb.SheetNames.map(name =>
               `<option value="${escapeHtml(name)}">📑 ${escapeHtml(name)}</option>`
@@ -2394,7 +2399,12 @@
           }
         }, 50);
       };
-      reader.readAsArrayBuffer(file);
+
+      if (currentFileIsCsv) {
+        reader.readAsText(file, "UTF-8");
+      } else {
+        reader.readAsArrayBuffer(file);
+      }
     };
 
     window.parseSelectedSheet = () => {
@@ -2406,13 +2416,15 @@
 
       setTimeout(() => {
         try {
-          const wb = XLSX.read(currentFileBuffer, {
-            type: "array",
-            sheets: [sheetName],
-            cellStyles: true,
-            cellHTML: true,
-            cellFormula: false
-          });
+          const wb = currentFileIsCsv
+            ? XLSX.read(currentFileBuffer, { type: "string", raw: false })
+            : XLSX.read(currentFileBuffer, {
+                type: "array",
+                sheets: [sheetName],
+                cellStyles: true,
+                cellHTML: true,
+                cellFormula: false
+              });
           const sheet = wb.Sheets[sheetName];
           if (!sheet || !sheet["!ref"]) {
             previewBox.innerHTML = `⚠️ Tab này không có dữ liệu.`;
