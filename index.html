@@ -878,9 +878,9 @@
             <option value="outdated">Chỉ Rule cũ</option>
           </select>
           <select id="logSortFilter" class="input-box" onchange="resetLogPageAndRender()">
-            <option value="default">📋 Tất cả (Thứ tự gốc)</option>
-            <option value="newest">🕒 Case mới nhất</option>
-            <option value="oldest">📅 Case cũ nhất</option>
+            <option value="default">📋 Tất cả (Thứ tự gốc trên Sheet)</option>
+            <option value="newest">🕒 Case mới nhất (Từ dưới lên)</option>
+            <option value="oldest">📅 Case cũ nhất (Từ đầu xuống)</option>
           </select>
           <button id="btnAddNewLog" class="btn btn-primary hidden" onclick="openEditModal()">+ Thêm Case</button>
         </div>
@@ -1247,37 +1247,10 @@
       return s.replace(/[),.;]+$/, "");
     }
 
-    function formatExcelDate(val) {
-      if (val === null || val === undefined || val === "") return "";
-      const num = typeof val === "number" ? val : (/^\d{5}$/.test(String(val).trim()) ? Number(val) : NaN);
-      if (!isNaN(num) && num > 20000 && num < 80000) {
-        const dateObj = new Date(Math.round((num - 25569) * 86400 * 1000));
-        if (!isNaN(dateObj.getTime())) {
-          const dd = String(dateObj.getUTCDate()).padStart(2, "0");
-          const mm = String(dateObj.getUTCMonth() + 1).padStart(2, "0");
-          const yyyy = dateObj.getUTCFullYear();
-          return `${dd}/${mm}/${yyyy}`;
-        }
-      }
+    // Giữ nguyên văn chuỗi ngày hiển thị từ Google Sheets (không tự ép kiểu ngày)
+    function keepExactSheetDate(val) {
+      if (val === null || val === undefined) return "";
       return String(val).trim();
-    }
-
-    function parseDateToTimestamp(dateStr, fallbackTs = 0) {
-      const s = String(dateStr || "").trim();
-      const m = s.match(/^(\d{1,2})[\/\-]+(\d{1,2})[\/\-]+(\d{4})$/);
-      if (m) {
-        const d = Number(m[1]);
-        const mo = Number(m[2]) - 1;
-        const y = Number(m[3]);
-        const ts = new Date(y, mo, d).getTime();
-        if (!isNaN(ts)) return ts;
-      }
-      const iso = s.match(/^(\d{4})[\/\-]+(\d{1,2})[\/\-]+(\d{1,2})/);
-      if (iso) {
-        const ts = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime();
-        if (!isNaN(ts)) return ts;
-      }
-      return fallbackTs;
     }
 
     function renderFormattedText(text, highlightQuery = "") {
@@ -1480,14 +1453,20 @@
             : null;
           const rawAuthor = (raw.author || "").trim();
           const cleanAuthor = (rawAuthor && !rawAuthor.includes("@") && rawAuthor !== "duc.hn") ? rawAuthor : "";
-          const cleanDate = formatExcelDate(raw.date || "");
+          const exactDate = keepExactSheetDate(raw.date);
+
+          // Đọc thứ tự gốc từ Apps Script (orderIndex) hoặc bóc từ ID dạng sync_TAB_r<số dòng>
+          let sheetOrder = Number(raw.orderIndex);
+          if (isNaN(sheetOrder)) {
+            const rowMatch = String(id).match(/_r(\d+)$/i);
+            sheetOrder = rowMatch ? Number(rowMatch[1]) : (idx + 1);
+          }
 
           const item = {
             id,
             ...raw,
-            _orderIndex: raw.orderIndex !== undefined ? raw.orderIndex : idx,
-            date: cleanDate,
-            _sortTs: parseDateToTimestamp(cleanDate, raw.updatedAt || 0),
+            _orderIndex: sheetOrder,
+            date: exactDate,
             module: raw.module || (auto ? auto.system : "") || "",
             mainMenu: raw.mainMenu || "",
             subMenu: raw.subMenu || "",
@@ -1955,7 +1934,7 @@
         }
       }
 
-      scored.sort((a, b) => b.score - a.score);
+      scored.sort((a, b) => (b.score - a.score) || ((b.item._orderIndex || 0) - (a.item._orderIndex || 0)));
       const topResults = scored.slice(0, 20);
 
       if (topResults.length === 0) {
@@ -2119,18 +2098,13 @@
         return q.split(/\s+/).every(word => item._normAll.includes(word));
       });
 
-      if (sortOrder === "default") {
-        filtered.sort((a, b) => (a._orderIndex || 0) - (b._orderIndex || 0));
-      } else {
-        filtered.sort((a, b) => {
-          const diff = (a._sortTs || 0) - (b._sortTs || 0);
-          if (diff !== 0) {
-            return sortOrder === "newest" ? -diff : diff;
-          }
-          const idxDiff = (a._orderIndex || 0) - (b._orderIndex || 0);
-          return sortOrder === "newest" ? -idxDiff : idxDiff;
-        });
-      }
+      // Sắp xếp theo đúng thứ tự trên Google Sheets (_orderIndex):
+      // - "newest": Lấy từ dòng dưới cùng của Sheet ngược lên trên (giảm dần)
+      // - "default" / "oldest": Lấy từ dòng đầu tiên của Sheet xuống dưới (tăng dần)
+      filtered.sort((a, b) => {
+        const diff = (a._orderIndex || 0) - (b._orderIndex || 0);
+        return sortOrder === "newest" ? -diff : diff;
+      });
 
       const totalPages = Math.max(1, Math.ceil(filtered.length / LOG_PAGE_SIZE));
       if (logCurrentPage > totalPages) logCurrentPage = totalPages;
@@ -2375,7 +2349,7 @@
       const btn = document.getElementById("btnSaveIssue");
       const payload = {
         seller: document.getElementById("editSeller").value,
-        date: formatExcelDate(document.getElementById("editDate").value),
+        date: keepExactSheetDate(document.getElementById("editDate").value),
         module: document.getElementById("editModule").value.trim(),
         mainMenu: document.getElementById("editMainMenu").value.trim(),
         subMenu: document.getElementById("editSubMenu").value.trim(),
@@ -2408,6 +2382,8 @@
           await update(ref(db, `issues/${id}`), payload);
           showToast("✅ Đã cập nhật case!");
         } else {
+          const maxOrder = allIssues.reduce((max, x) => Math.max(max, Number(x._orderIndex) || 0), 0);
+          payload.orderIndex = maxOrder + 1;
           await push(ref(db, "issues"), payload);
           showToast("✅ Đã thêm case mới!");
         }
