@@ -215,18 +215,18 @@
       font-size: 11px;
       text-transform: uppercase;
     }
-    .role-tag-pending {
-      background: #fef08a;
-      color: #854d0e;
+    .role-tag-guest {
+      background: #e2e8f0;
+      color: #334155;
       font-weight: 800;
       padding: 1px 6px;
       border-radius: 4px;
       font-size: 11px;
       text-transform: uppercase;
-      border: 1px solid #f59e0b;
+      border: 1px solid #94a3b8;
     }
 
-    .pending-notice-banner {
+    .guest-notice-banner {
       background: var(--outdated-bg);
       border: 1px solid var(--outdated-border);
       color: var(--text-strong);
@@ -914,9 +914,9 @@
     </header>
 
     <div class="container">
-      <!-- BANNER THÔNG BÁO CHO TÀI KHOẢN MỚI CHỜ CẤP QUYỀN -->
-      <div id="pendingNoticeBanner" class="pending-notice-banner hidden">
-        <span>⏳ <b>Tài khoản của bạn chưa được cấp quyền xem dữ liệu:</b> Hãy báo Admin vào mục <b>Quản lý Seller & Thành viên</b> để phân quyền (hoặc liên hệ <b>support@teko.vn</b>). Dữ liệu sẽ tự động hiện ngay sau khi được duyệt.</span>
+      <!-- BANNER THÔNG BÁO CHO TÀI KHOẢN GUEST CHƯA CẤP QUYỀN -->
+      <div id="guestNoticeBanner" class="guest-notice-banner hidden">
+        <span>👤 <b>Tài khoản Guest (Chưa cấp quyền):</b> Bạn chưa được cấp quyền xem dữ liệu. Hãy báo Admin vào mục <b>Quản lý Seller & Thành viên</b> để cấp quyền (hoặc liên hệ <b>support@teko.vn</b>). Dữ liệu sẽ tự động hiện ngay sau khi được phân quyền.</span>
       </div>
 
       <div class="top-nav-card">
@@ -1181,8 +1181,8 @@
         </div>
 
         <div style="border-bottom:1px solid var(--border); padding-bottom:14px;">
-          <h4 style="margin-bottom:8px;">2. Danh sách Tài khoản / Email truy cập (Duyệt & đổi quyền bên phải)</h4>
-          <div style="display:grid; grid-template-columns: 1fr 150px auto; gap:8px; margin-bottom:10px;">
+          <h4 style="margin-bottom:8px;">2. Danh sách Tài khoản / Email truy cập (Phân quyền bên phải)</h4>
+          <div style="display:grid; grid-template-columns: 1fr 185px auto; gap:8px; margin-bottom:10px;">
             <input type="text" id="newUserEmail" class="input-box" placeholder="VD: minh.nv hoặc email@teko.vn" />
             <select id="newUserRole" class="input-box">
               <option value="viewer">Viewer (Chỉ xem)</option>
@@ -1273,8 +1273,19 @@
       return String(email || "").toLowerCase().trim() === SUPER_ADMIN_EMAIL;
     }
 
-    function isPendingUser() {
-      return !currentRole || currentRole === "pending";
+    function normalizeRoleValue(rawRole) {
+      const r = String(rawRole || "").trim().toLowerCase();
+      if (r === "admin" || r === "editor" || r === "viewer") return r;
+      return "guest"; // Chuyển mọi trạng thái chưa phân quyền ("pending" hoặc trống) về "guest"
+    }
+
+    function isGuestUser() {
+      return normalizeRoleValue(currentRole) === "guest";
+    }
+
+    function canEditCases() {
+      const r = normalizeRoleValue(currentRole);
+      return r === "admin" || r === "editor";
     }
 
     function applyThemeMode(mode) {
@@ -1398,7 +1409,7 @@
         document.getElementById("regUsername").value = "";
         document.getElementById("regPassword").value = "";
         document.getElementById("regPasswordConfirm").value = "";
-        showToast("✅ Đã tạo tài khoản thành công!");
+        showToast("✅ Đã tạo tài khoản Guest thành công!");
       } catch (err) {
         let msg = err.message;
         if (err.code === "auth/email-already-in-use") {
@@ -1591,21 +1602,20 @@
             role: "pending",
             addedAt: Date.now()
           });
-          currentRole = "pending";
+          currentRole = "guest";
         } else {
-          currentRole = userSnap.val().role || "pending";
+          currentRole = normalizeRoleValue(userSnap.val().role);
         }
 
         enterAppWithCurrentRole();
 
-        // Lắng nghe realtime nếu Admin vừa cấp quyền cho tài khoản đang chờ
         onValue(userRef, (liveSnap) => {
           if (!currentUser) return;
-          const liveRole = liveSnap.exists() ? (liveSnap.val().role || "pending") : "pending";
+          const liveRole = liveSnap.exists() ? normalizeRoleValue(liveSnap.val().role) : "guest";
           if (liveRole !== currentRole) {
             currentRole = liveRole;
             enterAppWithCurrentRole();
-            if (!isPendingUser()) {
+            if (!isGuestUser()) {
               showToast(`🎉 Admin đã cấp quyền ${currentRole.toUpperCase()} cho tài khoản của bạn!`);
             }
           }
@@ -1620,35 +1630,40 @@
       document.getElementById("appScreen").classList.remove("hidden");
 
       const isSuper = isSuperAdminEmail(currentUser.email);
-      const pending = isPendingUser();
-      const canEdit = !pending && (currentRole === "admin" || currentRole === "editor");
+      const guest = isGuestUser();
+      const canEdit = canEditCases();
 
       document.getElementById("userEmailDisplay").textContent = currentUser.email;
       const roleTagEl = document.getElementById("userRoleDisplay");
       if (isSuper) {
         roleTagEl.textContent = "SUPER ADMIN";
         roleTagEl.className = "role-tag-super";
-      } else if (pending) {
-        roleTagEl.textContent = "CHỜ CẤP QUYỀN";
-        roleTagEl.className = "role-tag-pending";
+      } else if (guest) {
+        roleTagEl.textContent = "GUEST";
+        roleTagEl.className = "role-tag-guest";
       } else {
-        roleTagEl.textContent = currentRole;
+        roleTagEl.textContent = currentRole.toUpperCase();
         roleTagEl.className = "role-tag";
       }
 
-      // Banner nhắc nhở khi chưa có quyền
-      document.getElementById("pendingNoticeBanner").classList.toggle("hidden", !pending);
+      // Banner nhắc nhở cho tài khoản Guest
+      document.getElementById("guestNoticeBanner").classList.toggle("hidden", !guest);
 
-      // Ẩn/hiện các nút theo đúng phân quyền
-      document.getElementById("btnAdminPanel").classList.toggle("hidden", pending || currentRole !== "admin");
-      document.getElementById("adminDangerZone").classList.toggle("hidden", pending || currentRole !== "admin");
-      document.getElementById("btnExportExcel").classList.toggle("hidden", pending);
+      // Ẩn/hiện các nút theo đúng phân quyền (Viewer chỉ xem, không thấy nút thêm/sửa/admin)
+      document.getElementById("btnAdminPanel").classList.toggle("hidden", guest || currentRole !== "admin");
+      document.getElementById("adminDangerZone").classList.toggle("hidden", guest || currentRole !== "admin");
+      document.getElementById("btnExportExcel").classList.toggle("hidden", guest);
       document.getElementById("btnAddNewLog").classList.toggle("hidden", !canEdit);
       document.getElementById("btnBatchNormalize").classList.toggle("hidden", !canEdit);
       document.getElementById("btnDeduplicate").classList.toggle("hidden", !canEdit);
 
-      // Nếu tài khoản đang chờ duyệt (pending): không tải dữ liệu, không hiện seller, bảng trống
-      if (pending) {
+      const hintEl = document.getElementById("logHintText");
+      if (hintEl) {
+        hintEl.classList.toggle("hidden", !canEdit);
+      }
+
+      // Tài khoản Guest: không tải dữ liệu, không hiện seller, bảng trống hoàn toàn
+      if (guest) {
         detachDataListeners();
         allIssues = [];
         sellersList = [];
@@ -1659,7 +1674,6 @@
         return;
       }
 
-      // Nếu tài khoản đã được duyệt: kết nối dữ liệu từ Firebase
       if (!dataListenersAttached) {
         dataListenersAttached = true;
 
@@ -1734,6 +1748,7 @@
     }
 
     window.quickToggleOutdated = async (id) => {
+      if (!canEditCases()) return;
       const item = allIssues.find(x => x.id === id);
       if (!item) return;
       const nextState = !(item.outdated === true || item.outdated === "true");
@@ -1768,9 +1783,8 @@
 
     function renderSellerBar() {
       const bar = document.getElementById("sellerBar");
-      // Tài khoản chưa được cấp quyền: không hiển thị danh sách Seller
-      if (isPendingUser()) {
-        bar.innerHTML = `<span class="seller-label">Seller:</span><span style="font-size:12.5px; color:var(--muted);">Chưa có dữ liệu (Chờ Admin phân quyền)</span>`;
+      if (isGuestUser()) {
+        bar.innerHTML = `<span class="seller-label">Seller:</span><span style="font-size:12.5px; color:var(--muted);">Chưa có dữ liệu (Tài khoản Guest)</span>`;
         return;
       }
 
@@ -1784,7 +1798,7 @@
     }
 
     window.selectSeller = (seller) => {
-      if (isPendingUser()) return;
+      if (isGuestUser()) return;
       selectedSeller = seller;
       localStorage.setItem("kb_selected_seller", seller);
       logCurrentPage = 1;
@@ -1946,7 +1960,7 @@
     };
 
     window.deduplicateDatabase = async () => {
-      if (allIssues.length === 0) return;
+      if (!canEditCases() || allIssues.length === 0) return;
 
       const seenMap = new Map();
       const deleteIds = [];
@@ -2020,6 +2034,7 @@
     };
 
     window.batchNormalizeExistingData = async () => {
+      if (!canEditCases()) return;
       const candidates = allIssues.filter(item =>
         !item.cause && !item.checkGuide && (parseNineSections(item.symptom) !== null || parseNineSections(item.solution) !== null)
       );
@@ -2105,15 +2120,14 @@
       syncClearButtonVisibility("quickSearchInput", "btnClearQuickSearch");
       const container = document.getElementById("quickResultsContainer");
 
-      // Tài khoản chưa cấp quyền: hiển thị trống hoàn toàn
-      if (isPendingUser()) {
+      if (isGuestUser()) {
         container.innerHTML = `
           <div class="empty-search-state">
             <div style="font-size:32px; margin-bottom:8px;">🔒</div>
             <div style="font-size:15px; font-weight:600; color:var(--text-strong); margin-bottom:4px;">
               Chưa có dữ liệu khả dụng
             </div>
-            <div>Tài khoản của bạn đang ở trạng thái chờ cấp quyền. Sau khi Admin phân quyền, dữ liệu sẽ hiển thị tại đây.</div>
+            <div>Tài khoản Guest chưa được cấp quyền xem dữ liệu. Sau khi Admin phân quyền, dữ liệu sẽ hiển thị tại đây.</div>
           </div>
         `;
         return;
@@ -2198,7 +2212,7 @@
         return;
       }
 
-      const canEdit = currentRole === "admin" || currentRole === "editor";
+      const canEdit = canEditCases();
       const cardsHtml = topResults.map(({ item, pct }) => {
         const isOutdated = item.outdated === true || item.outdated === "true";
         const previewBody = item.solution || item.checkGuide || item.cause || "(Bấm để xem chi tiết)";
@@ -2281,7 +2295,7 @@
 
     function renderPaginationButtons(totalPages) {
       const container = document.getElementById("paginationControls");
-      if (isPendingUser()) {
+      if (isGuestUser()) {
         container.innerHTML = "";
         return;
       }
@@ -2339,12 +2353,11 @@
       syncClearButtonVisibility("logSearchInput", "btnClearLogSearch");
       const tbody = document.getElementById("tableBody");
 
-      // Tài khoản chưa được cấp quyền: bảng trống hoàn toàn
-      if (isPendingUser()) {
-        document.getElementById("logResultCount").textContent = "Tổng cộng 0 case (Tài khoản đang chờ Admin phân quyền)";
+      if (isGuestUser()) {
+        document.getElementById("logResultCount").textContent = "Tổng cộng 0 case (Tài khoản Guest — chưa cấp quyền)";
         document.getElementById("pageInfoText").textContent = "Trang 1 / 1 (Hiển thị 0 dòng)";
         renderPaginationButtons(1);
-        tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:32px; color:var(--muted);">Chưa có dữ liệu. Vui lòng liên hệ Admin để được cấp quyền xem dữ liệu.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:32px; color:var(--muted);">Chưa có dữ liệu. Vui lòng liên hệ Admin để được phân quyền xem dữ liệu.</td></tr>`;
         return;
       }
 
@@ -2395,7 +2408,7 @@
         return;
       }
 
-      const canEdit = currentRole === "admin" || currentRole === "editor";
+      const canEdit = canEditCases();
       tbody.innerHTML = pageItems.map(item => {
         const isOutdated = item.outdated === true || item.outdated === "true";
         const solText = item.solution || item.checkGuide || item.cause || "";
@@ -2536,7 +2549,7 @@
       const editBtn = document.getElementById("detailEditBtn");
       const toggleBtn = document.getElementById("detailToggleRuleBtn");
 
-      if (currentRole === "admin" || currentRole === "editor") {
+      if (canEditCases()) {
         editBtn.classList.remove("hidden");
         editBtn.onclick = () => { closeModal("detailModal"); openEditModal(id); };
 
@@ -2554,7 +2567,7 @@
     };
 
     window.openEditModal = (id = null) => {
-      if (isPendingUser()) return;
+      if (!canEditCases()) return;
       const sellerSelect = document.getElementById("editSeller");
       sellerSelect.innerHTML = sellersList.map(s => `<option value="${s}">${s}</option>`).join("");
 
@@ -2614,6 +2627,7 @@
     };
 
     window.saveIssue = async () => {
+      if (!canEditCases()) return;
       const id = document.getElementById("editId").value;
       const btn = document.getElementById("btnSaveIssue");
       const payload = {
@@ -2666,6 +2680,7 @@
     };
 
     window.deleteCurrentIssue = async () => {
+      if (!canEditCases()) return;
       const id = document.getElementById("editId").value;
       if (!id || !confirm("Bạn chắc chắn muốn xóa vĩnh viễn case này?")) return;
       await remove(ref(db, `issues/${id}`));
@@ -2723,27 +2738,27 @@
       entries.sort((a, b) => {
         if (isSuperAdminEmail(a[1]?.email)) return -1;
         if (isSuperAdminEmail(b[1]?.email)) return 1;
-        const aPending = (a[1]?.role || "pending") === "pending";
-        const bPending = (b[1]?.role || "pending") === "pending";
-        if (aPending && !bPending) return -1;
-        if (!aPending && bPending) return 1;
+        const aGuest = normalizeRoleValue(a[1]?.role) === "guest";
+        const bGuest = normalizeRoleValue(b[1]?.role) === "guest";
+        if (aGuest && !bGuest) return -1;
+        if (!aGuest && bGuest) return 1;
         return String(a[1]?.email || "").localeCompare(String(b[1]?.email || ""));
       });
 
       list.innerHTML = entries.map(([key, u]) => {
         const userEmail = String(u?.email || "");
-        const userRole = u?.role || "pending";
-        const isPending = userRole === "pending";
+        const normalizedRole = normalizeRoleValue(u?.role);
+        const isGuest = normalizedRole === "guest";
         const isSuperAccount = isSuperAdminEmail(userEmail);
         const isSelf = userEmail.toLowerCase().trim() === String(currentUser?.email || "").toLowerCase().trim();
 
         let badgeHtml = "";
         if (isSuperAccount) {
           badgeHtml = `<span class="role-tag-super">SUPER ADMIN</span>`;
-        } else if (isPending) {
-          badgeHtml = `<span class="role-tag-pending">⏳ CHỜ DUYỆT</span>`;
+        } else if (isGuest) {
+          badgeHtml = `<span class="role-tag-guest">GUEST</span>`;
         } else {
-          badgeHtml = `<span class="role-tag">${escapeHtml(userRole)}</span>`;
+          badgeHtml = `<span class="role-tag">${escapeHtml(normalizedRole.toUpperCase())}</span>`;
         }
 
         let rightControlsHtml = "";
@@ -2755,10 +2770,14 @@
           rightControlsHtml = `
             <div style="display:flex; align-items:center; gap:6px;">
               <select class="role-select-inline" onchange="changeAllowedUserRole('${key}', '${escapeHtml(userEmail)}', this.value)">
-                <option value="pending" ${userRole === "pending" ? "selected" : ""}>⏳ Chờ duyệt (Khóa dữ liệu)</option>
-                <option value="viewer" ${userRole === "viewer" ? "selected" : ""}>Viewer (Chỉ xem)</option>
-                <option value="editor" ${userRole === "editor" ? "selected" : ""}>Editor (Thêm/Sửa)</option>
-                <option value="admin" ${userRole === "admin" ? "selected" : ""}>Admin (Toàn quyền)</option>
+                <optgroup label="Chưa cấp quyền">
+                  <option value="pending" ${isGuest ? "selected" : ""}>Guest (Chưa cấp quyền)</option>
+                </optgroup>
+                <optgroup label="Phân quyền truy cập">
+                  <option value="viewer" ${normalizedRole === "viewer" ? "selected" : ""}>Viewer (Chỉ xem)</option>
+                  <option value="editor" ${normalizedRole === "editor" ? "selected" : ""}>Editor (Thêm/Sửa)</option>
+                  <option value="admin" ${normalizedRole === "admin" ? "selected" : ""}>Admin (Toàn quyền)</option>
+                </optgroup>
               </select>
               <button class="btn btn-danger btn-sm" onclick="removeAllowedUser('${key}', '${escapeHtml(userEmail)}')">Xóa</button>
             </div>
@@ -2766,7 +2785,7 @@
         }
 
         return `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; background:${isPending ? 'var(--outdated-bg)' : 'var(--surface-soft)'}; border-radius:6px; border:1px solid ${isPending ? 'var(--outdated-border)' : 'var(--border)'}; flex-wrap:wrap;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; background:${isGuest ? 'var(--outdated-bg)' : 'var(--surface-soft)'}; border-radius:6px; border:1px solid ${isGuest ? 'var(--outdated-border)' : 'var(--border)'}; flex-wrap:wrap;">
             <span>
               <b>${escapeHtml(userEmail)}</b>
               ${badgeHtml}
@@ -2789,8 +2808,8 @@
         });
         showToast(
           newRole === "pending"
-            ? `⏳ Đã khóa quyền xem của ${email}`
-            : `✅ Đã duyệt quyền ${newRole.toUpperCase()} cho ${email}`
+            ? `👤 Đã chuyển ${email} về trạng thái Guest (Chưa cấp quyền)`
+            : `✅ Đã cấp quyền ${newRole.toUpperCase()} cho ${email}`
         );
       } catch (e) {
         alert("Lỗi khi cập nhật quyền: " + e.message);
@@ -2829,7 +2848,7 @@
     };
 
     window.exportToExcel = () => {
-      if (isPendingUser()) return;
+      if (isGuestUser()) return;
       const data = allIssues.map(x => ({
         "Seller": x.seller || "CHUNG",
         "Ngày": x.date || "",
