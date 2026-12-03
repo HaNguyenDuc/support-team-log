@@ -1505,7 +1505,7 @@
     let lastSynthesizedPlanText = "";
 
     // ==========================================
-    // TỪ ĐIỂN ĐỒNG NGHĨA & THUẬT NGỮ NGHIỆP VỤ
+    // TỪ ĐIỂN ĐỒNG NGHĨA & THUẬT NGỮ NGHIỆP VỤ (ERP, WMS, POS, PAYMENT)
     // ==========================================
     const STOP_WORDS = new Set([
       "la", "va", "cua", "cho", "voi", "khi", "thi", "ma", "bi", "duoc", "khong",
@@ -1515,15 +1515,17 @@
     ]);
 
     const SYNONYM_GROUPS = [
-      ["don hang", "don", "order", "so", "po", "do"],
-      ["ket", "treo", "dung", "cham", "delay", "khong cap nhat", "khong nhay"],
-      ["dong bo", "sync", "day don", "ban don", "chuyen trang thai"],
-      ["huy", "cancel", "void", "xoa don", "huy don"],
-      ["tra hang", "hoan hang", "doi tra", "return", "rma", "hoan tien", "refund"],
-      ["ma giam gia", "voucher", "coupon", "khuyen mai", "km", "promo", "promotion", "chiet khau"],
-      ["hoa don", "hddt", "einvoice", "vat", "xuat hoa don", "mst", "ma so thue"],
-      ["ton kho", "kho", "wms", "inventory", "stock", "xuat kho", "nhap kho", "phieu xuat", "phieu nhap", "thieu ton", "am kho"],
-      ["thanh toan", "payment", "vnpay", "momo", "zalopay", "pos", "qr", "chuyen khoan", "cong thanh toan", "giao dich"],
+      ["don hang", "don", "order", "so", "po", "do", "dn", "chung tu"],
+      ["ket", "treo", "dung", "cham", "delay", "timeout", "khong cap nhat", "khong nhay", "khong thanh cong"],
+      ["dong bo", "sync", "day don", "ban don", "chuyen trang thai", "callback", "ipn", "webhook"],
+      ["huy", "cancel", "void", "xoa don", "huy don", "huy chung tu"],
+      ["tra hang", "hoan hang", "doi tra", "return", "rma", "hoan tien", "refund", "treo tien", "tru tien"],
+      ["ma giam gia", "voucher", "coupon", "khuyen mai", "km", "promo", "promotion", "chiet khau", "giam gia"],
+      ["hoa don", "hddt", "einvoice", "vat", "xuat hoa don", "mst", "ma so thue", "ky so"],
+      ["ton kho", "kho", "wms", "inventory", "stock", "xuat kho", "nhap kho", "phieu xuat", "phieu nhap", "asn", "grn", "pick", "pack", "putaway", "kiem ke", "cycle count", "bin", "location", "chuyen kho", "thieu ton", "am kho"],
+      ["thanh toan", "payment", "gateway", "cong thanh toan", "vnpay", "momo", "zalopay", "qr", "chuyen khoan", "giao dich", "doi soat", "reconcile", "settlement", "3ds", "split tender"],
+      ["pos", "quay", "thu ngan", "cashier", "ca lam viec", "shift", "mo ca", "dong ca", "ket ca", "in bill", "may in", "khach le"],
+      ["erp", "hach toan", "cong no", "debt", "ar", "ap", "so cai", "gl", "phieu thu", "phieu chi", "ky ke toan", "dong ky", "chot so"],
       ["van chuyen", "giao hang", "ship", "nha van chuyen", "nvc", "ghn", "ghtk", "viettel", "ahamove", "grab", "ma van don", "tracking"],
       ["san pham", "sku", "sp", "item", "gia", "price", "bang gia", "barcode", "imei", "serial"],
       ["dang nhap", "login", "tai khoan", "account", "phan quyen", "role", "quyen", "mat khau", "password", "sso"],
@@ -2761,7 +2763,7 @@
             <div style="font-size:15px; font-weight:600; color:var(--text-strong); margin-bottom:4px;">
               Dán câu hỏi hoặc mô tả lỗi của User để tự động tổng hợp phương án & gợi ý Top 20 case
             </div>
-            <div>Hỗ trợ hiểu từ đồng nghĩa nghiệp vụ (kẹt đơn, mã giảm giá, hóa đơn, tồn kho, hoàn hàng...) và tự động ưu tiên Rule đang áp dụng.</div>
+            <div>Hỗ trợ hiểu từ đồng nghĩa nghiệp vụ (ERP, WMS, POS, Payment, kẹt đơn, mã giảm giá, hóa đơn...) và tự động ưu tiên Rule đang áp dụng.</div>
             ${pillsHtml ? `<div style="margin-top:18px; font-size:12px; font-weight:600; text-transform:uppercase;">Hoặc lọc nhanh theo hệ thống phổ biến:</div><div class="module-suggestions">${pillsHtml}</div>` : ""}
           </div>
         `;
