@@ -1396,7 +1396,7 @@
       appId: "1:298755969272:web:d8718e217bcc0ea627ab0d"
     };
 
-    const SUPER_ADMIN_EMAIL = "duc.hn@teko.vn";
+    const SUPER_ADMIN_EMAILS = ["duc.hn@teko.vn", "support@teko.vn"];
     const DEFAULT_USER_DOMAIN = "@teko.vn";
 
     const app = initializeApp(firebaseConfig);
@@ -1449,7 +1449,7 @@
     }
 
     function isSuperAdminEmail(email) {
-      return String(email || "").toLowerCase().trim() === SUPER_ADMIN_EMAIL;
+      return SUPER_ADMIN_EMAILS.includes(String(email || "").toLowerCase().trim());
     }
 
     function normalizeRoleValue(rawRole) {
@@ -1813,13 +1813,10 @@
       try {
         if (isSuperAdminEmail(user.email)) {
           await update(ref(db, `allowed_users/${userKey}`), {
-            email: SUPER_ADMIN_EMAIL,
+            email: user.email.toLowerCase().trim(),
             role: "admin",
             isSuperAdmin: true
           });
-          currentRole = "admin";
-          enterAppWithCurrentRole();
-          return;
         }
 
         const userRef = ref(db, `allowed_users/${userKey}`);
@@ -3079,7 +3076,7 @@
     const DELETE_USER_SECRET = "TEKO_KB_DELETE_2026";
 
     window.removeAllowedUser = async (key, email = "") => {
-      if (isSuperAdminEmail(email) || key === emailToKey(SUPER_ADMIN_EMAIL)) {
+      if (isSuperAdminEmail(email) || SUPER_ADMIN_EMAILS.some(adminEmail => key === emailToKey(adminEmail))) {
         alert("⛔ Không thể xóa tài khoản Admin gốc!");
         return;
       }
