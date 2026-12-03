@@ -1566,9 +1566,10 @@
       } catch (err) {
         let msg = err.message;
         if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
-          msg = "Sai tên đăng nhập hoặc mật khẩu. Nếu chưa có tài khoản, hãy bấm 'Đăng ký ngay' bên dưới.";
+          msg = "Không tìm thấy tài khoản. Vui lòng đăng ký lại.";
+          switchAuthMode("register");
         }
-        alert("Lỗi đăng nhập: " + msg);
+        alert(msg);
       } finally {
         btn.disabled = false;
         btn.textContent = "Đăng nhập";
@@ -1593,6 +1594,8 @@
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         const userKey = emailToKey(cred.user.email);
+
+        await remove(ref(db, `deleted_users/${userKey}`)).catch(() => {});
 
         const existingSnap = await get(ref(db, `allowed_users/${userKey}`));
         if (!existingSnap.exists()) {
@@ -1646,7 +1649,6 @@
         allIssues = [];
         sellersList = [];
 
-        // Xóa sạch ô mật khẩu khi đăng xuất và đặt lại biểu tượng ẩn mật khẩu
         const passInput = document.getElementById("loginPassword");
         if (passInput) {
           passInput.value = "";
@@ -1794,16 +1796,15 @@
       }
 
       try {
-        // Bắt buộc kiểm tra lại trạng thái tài khoản trực tiếp trên máy chủ Firebase Auth khi F5
         await user.reload();
       } catch (reloadErr) {
-        // Nếu tài khoản đã bị xóa trên Firebase Auth -> tự động đăng xuất và báo lỗi
         await signOut(auth).catch(() => {});
         currentUser = null;
         currentRole = null;
         document.getElementById("loginScreen").classList.remove("hidden");
         document.getElementById("appScreen").classList.add("hidden");
-        alert("⚠️ Tài khoản này không còn tồn tại trên hệ thống (đã bị Admin xóa). Vui lòng đăng ký tài khoản mới!");
+        switchAuthMode("register");
+        alert("Không tìm thấy tài khoản. Vui lòng đăng ký lại.");
         return;
       }
 
@@ -1817,6 +1818,9 @@
             role: "admin",
             isSuperAdmin: true
           });
+          currentRole = "admin";
+          enterAppWithCurrentRole();
+          return;
         }
 
         const userRef = ref(db, `allowed_users/${userKey}`);
@@ -1824,6 +1828,18 @@
         let existedOnLogin = false;
 
         if (!userSnap.exists()) {
+          const deletedSnap = await get(ref(db, `deleted_users/${userKey}`)).catch(() => null);
+          if (deletedSnap && deletedSnap.exists()) {
+            await signOut(auth).catch(() => {});
+            currentUser = null;
+            currentRole = null;
+            document.getElementById("loginScreen").classList.remove("hidden");
+            document.getElementById("appScreen").classList.add("hidden");
+            switchAuthMode("register");
+            alert("Không tìm thấy tài khoản. Vui lòng đăng ký lại.");
+            return;
+          }
+
           await set(userRef, {
             email: user.email.toLowerCase(),
             role: "pending",
@@ -1841,11 +1857,15 @@
         onValue(userRef, async (liveSnap) => {
           if (!currentUser) return;
 
-          // Nếu hồ sơ user trong allowed_users bị Admin bấm XÓA -> lập tức đăng xuất và đẩy về màn hình đăng nhập
           if (!liveSnap.exists() && existedOnLogin) {
             existedOnLogin = false;
-            await logout();
-            alert("⚠️ Tài khoản của bạn đã bị Admin xóa khỏi hệ thống!");
+            await signOut(auth).catch(() => {});
+            currentUser = null;
+            currentRole = null;
+            document.getElementById("loginScreen").classList.remove("hidden");
+            document.getElementById("appScreen").classList.add("hidden");
+            switchAuthMode("register");
+            alert("Không tìm thấy tài khoản. Vui lòng đăng ký lại.");
             return;
           }
 
@@ -3063,6 +3083,7 @@
         alert("Tài khoản này đã là Super Admin gốc mặc định!");
         return;
       }
+      await remove(ref(db, `deleted_users/${emailToKey(email)}`)).catch(() => {});
       await set(ref(db, `allowed_users/${emailToKey(email)}`), {
         email,
         role,
@@ -3082,10 +3103,17 @@
       }
       if (!confirm(`Xóa vĩnh viễn tài khoản ${email || "này"} khỏi cả hệ thống phân quyền và Firebase Authentication?`)) return;
       try {
-        // 1. Xóa quyền trên Realtime Database
+        const cleanEmail = String(email || "").toLowerCase().trim();
+        if (cleanEmail) {
+          await set(ref(db, `deleted_users/${key}`), {
+            email: cleanEmail,
+            deletedAt: Date.now(),
+            deletedBy: currentUser?.email || ""
+          });
+        }
+
         await remove(ref(db, `allowed_users/${key}`));
 
-        // 2. Gọi ngầm Apps Script để xóa luôn tài khoản bên Firebase Authentication
         if (APPS_SCRIPT_DELETE_USER_URL && APPS_SCRIPT_DELETE_USER_URL.startsWith("https://")) {
           fetch(APPS_SCRIPT_DELETE_USER_URL, {
             method: "POST",
@@ -3093,12 +3121,12 @@
             headers: { "Content-Type": "text/plain" },
             body: JSON.stringify({
               secret: DELETE_USER_SECRET,
-              email: email
+              email: cleanEmail
             })
           }).catch(err => console.warn("Lỗi gọi webhook xóa Auth:", err));
         }
 
-        showToast(`🗑️ Đã xóa hoàn toàn tài khoản ${email}`);
+        showToast(`🗑️ Đã xóa hoàn toàn tài khoản ${cleanEmail}`);
       } catch (e) {
         alert("Lỗi khi xóa tài khoản: " + e.message);
       }
