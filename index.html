@@ -1351,7 +1351,7 @@
         </div>
 
         <div id="adminDangerZone" class="danger-zone-box hidden">
-          <h4>⚠️ 3. Reset & Xóa toàn bộ dữ liệu để đồng bộ lại (Chỉ dành cho Admin)</h4>
+          <h4>⚠️ 3. Reset & Xóa toàn bộ dữ liệu để đồng bộ lại (Chỉ dành cho Super Admin)</h4>
           <p style="font-size:12.5px; color:var(--danger); margin-bottom:10px;">
             Thao tác này sẽ xóa sạch toàn bộ <b id="adminTotalIssuesText">0</b> case đang lưu trên database để bạn đồng bộ lại từ đầu (danh sách Seller và phân quyền thành viên vẫn được giữ nguyên).
           </p>
@@ -1450,6 +1450,10 @@
 
     function isSuperAdminEmail(email) {
       return SUPER_ADMIN_EMAILS.includes(String(email || "").toLowerCase().trim());
+    }
+
+    function isCurrentSuperAdmin() {
+      return Boolean(currentUser && isSuperAdminEmail(currentUser.email));
     }
 
     function normalizeRoleValue(rawRole) {
@@ -1891,7 +1895,7 @@
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
 
-      const isSuper = isSuperAdminEmail(currentUser.email);
+      const isSuper = isCurrentSuperAdmin();
       const guest = isGuestUser();
       const canEdit = canEditCases();
 
@@ -1911,7 +1915,7 @@
       document.getElementById("guestNoticeBanner").classList.toggle("hidden", !guest);
 
       document.getElementById("btnAdminPanel").classList.toggle("hidden", guest || currentRole !== "admin");
-      document.getElementById("adminDangerZone").classList.toggle("hidden", guest || currentRole !== "admin");
+      document.getElementById("adminDangerZone").classList.toggle("hidden", !isSuper);
       document.getElementById("btnExportExcel").classList.toggle("hidden", guest);
       document.getElementById("btnAddNewLog").classList.toggle("hidden", !canEdit);
       document.getElementById("btnBatchNormalize").classList.toggle("hidden", !canEdit);
@@ -2184,8 +2188,8 @@
     }
 
     window.resetAllIssuesDatabase = async () => {
-      if (currentRole !== "admin") {
-        alert("⛔ Từ chối truy cập: Chỉ tài khoản có quyền ADMIN mới được thực hiện thao tác này!");
+      if (!isCurrentSuperAdmin()) {
+        alert("⛔ Từ chối truy cập: Chỉ tài khoản SUPER ADMIN mới được thực hiện thao tác xóa toàn bộ dữ liệu!");
         return;
       }
       if (allIssues.length === 0) {
@@ -2949,6 +2953,7 @@
 
     window.openAdminModal = () => {
       if (currentRole !== "admin") return;
+      document.getElementById("adminDangerZone").classList.toggle("hidden", !isCurrentSuperAdmin());
       const adminCountEl = document.getElementById("adminTotalIssuesText");
       if (adminCountEl) adminCountEl.textContent = allIssues.length;
       renderAdminSellers();
