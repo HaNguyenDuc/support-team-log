@@ -966,7 +966,7 @@
           <div class="auth-field">
             <label for="loginPassword">Mật khẩu <span class="required-star">*</span></label>
             <div class="password-wrap">
-              <input type="password" id="loginPassword" class="auth-input" placeholder="Nhập mật khẩu" required />
+              <input type="password" id="loginPassword" class="auth-input" placeholder="Nhập mật khẩu" autocomplete="off" required />
               <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility('loginPassword', this)" title="Hiện / Ẩn mật khẩu">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1002,7 +1002,7 @@
           <div class="auth-field">
             <label for="regPassword">Mật khẩu (tối thiểu 6 ký tự) <span class="required-star">*</span></label>
             <div class="password-wrap">
-              <input type="password" id="regPassword" class="auth-input" minlength="6" placeholder="Nhập mật khẩu mới" required />
+              <input type="password" id="regPassword" class="auth-input" minlength="6" placeholder="Nhập mật khẩu mới" autocomplete="new-password" required />
               <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility('regPassword', this)" title="Hiện / Ẩn mật khẩu">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1015,7 +1015,7 @@
           <div class="auth-field">
             <label for="regPasswordConfirm">Nhập lại mật khẩu <span class="required-star">*</span></label>
             <div class="password-wrap">
-              <input type="password" id="regPasswordConfirm" class="auth-input" minlength="6" placeholder="Xác nhận lại mật khẩu" required />
+              <input type="password" id="regPasswordConfirm" class="auth-input" minlength="6" placeholder="Xác nhận lại mật khẩu" autocomplete="new-password" required />
               <button type="button" class="toggle-pass-btn" onclick="togglePasswordVisibility('regPasswordConfirm', this)" title="Hiện / Ẩn mật khẩu">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -1608,6 +1608,10 @@
         document.getElementById("regPasswordConfirm").value = "";
         showToast("✅ Đã tạo tài khoản Guest thành công!");
       } catch (err) {
+        if (String(err.message || "").includes("PERMISSION_DENIED") || err.code === "PERMISSION_DENIED") {
+          alert("Tài khoản chưa được cấp quyền: PERMISSION_DENIED: Permission denied");
+          return;
+        }
         let msg = err.message;
         if (err.code === "auth/email-already-in-use") {
           msg = "Tên đăng nhập / Email này đã được đăng ký trước đó. Vui lòng bấm 'Đăng nhập ngay'.";
@@ -1641,8 +1645,21 @@
         currentRole = null;
         allIssues = [];
         sellersList = [];
+
+        // Xóa sạch ô mật khẩu khi đăng xuất và đặt lại biểu tượng ẩn mật khẩu
+        const passInput = document.getElementById("loginPassword");
+        if (passInput) {
+          passInput.value = "";
+          passInput.type = "password";
+          const toggleBtn = passInput.parentElement?.querySelector(".toggle-pass-btn");
+          if (toggleBtn) toggleBtn.innerHTML = EYE_OPEN_SVG;
+        }
+
         document.getElementById("appScreen").classList.add("hidden");
         document.getElementById("loginScreen").classList.remove("hidden");
+        if (passInput && document.getElementById("loginUsername")?.value) {
+          passInput.focus();
+        }
       }
     };
 
@@ -1818,7 +1835,11 @@
           }
         });
       } catch (e) {
-        alert("Lỗi khởi tạo phiên đăng nhập: " + e.message);
+        if (String(e.message || "").includes("PERMISSION_DENIED") || e.code === "PERMISSION_DENIED") {
+          alert("Tài khoản chưa được cấp quyền: PERMISSION_DENIED: Permission denied");
+        } else {
+          alert("Lỗi khởi tạo phiên đăng nhập: " + e.message);
+        }
       }
     });
 
