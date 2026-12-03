@@ -1793,6 +1793,20 @@
         return;
       }
 
+      try {
+        // Bắt buộc kiểm tra lại trạng thái tài khoản trực tiếp trên máy chủ Firebase Auth khi F5
+        await user.reload();
+      } catch (reloadErr) {
+        // Nếu tài khoản đã bị xóa trên Firebase Auth -> tự động đăng xuất và báo lỗi
+        await signOut(auth).catch(() => {});
+        currentUser = null;
+        currentRole = null;
+        document.getElementById("loginScreen").classList.remove("hidden");
+        document.getElementById("appScreen").classList.add("hidden");
+        alert("⚠️ Tài khoản này không còn tồn tại trên hệ thống (đã bị Admin xóa). Vui lòng đăng ký tài khoản mới!");
+        return;
+      }
+
       currentUser = user;
       const userKey = emailToKey(user.email);
 
@@ -1810,6 +1824,8 @@
 
         const userRef = ref(db, `allowed_users/${userKey}`);
         const userSnap = await get(userRef);
+        let existedOnLogin = false;
+
         if (!userSnap.exists()) {
           await set(userRef, {
             email: user.email.toLowerCase(),
@@ -1817,14 +1833,25 @@
             addedAt: Date.now()
           });
           currentRole = "guest";
+          existedOnLogin = true;
         } else {
           currentRole = normalizeRoleValue(userSnap.val().role);
+          existedOnLogin = true;
         }
 
         enterAppWithCurrentRole();
 
-        onValue(userRef, (liveSnap) => {
+        onValue(userRef, async (liveSnap) => {
           if (!currentUser) return;
+
+          // Nếu hồ sơ user trong allowed_users bị Admin bấm XÓA -> lập tức đăng xuất và đẩy về màn hình đăng nhập
+          if (!liveSnap.exists() && existedOnLogin) {
+            existedOnLogin = false;
+            await logout();
+            alert("⚠️ Tài khoản của bạn đã bị Admin xóa khỏi hệ thống!");
+            return;
+          }
+
           const liveRole = liveSnap.exists() ? normalizeRoleValue(liveSnap.val().role) : "guest";
           if (liveRole !== currentRole) {
             currentRole = liveRole;
