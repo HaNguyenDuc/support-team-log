@@ -473,7 +473,7 @@
       display: inline-flex;
     }
 
-    /* TAB 1: TRA CỨU NHANH */
+    /* TAB 1: TRA CỨU NHANH & TỔNG HỢP PHƯƠNG ÁN */
     .quick-search-hero {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -495,6 +495,85 @@
       border: 2px solid var(--input-border);
     }
     .quick-input:focus { border-color: var(--primary); }
+
+    .synthesis-box {
+      background: var(--surface);
+      border: 1px solid var(--chip-active-border);
+      border-left: 5px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.06);
+    }
+    .synthesis-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .synthesis-title {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .synthesis-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 10px;
+    }
+    .synthesis-step {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .synthesis-step-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .synthesis-step-text {
+      font-size: 13.5px;
+      color: var(--text-strong);
+      white-space: pre-wrap;
+    }
+    .synthesis-warn {
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: var(--outdated-bg);
+      border: 1px solid var(--outdated-border);
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--warning);
+      font-weight: 600;
+    }
+    .synonym-tag-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .synonym-chip {
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      border: 1px solid var(--border);
+    }
 
     .empty-search-state {
       text-align: center;
@@ -1078,7 +1157,7 @@
       <div class="top-nav-card">
         <div class="nav-header-row">
           <div class="mode-tabs">
-            <button id="tabBtnQuick" class="mode-tab active" onclick="switchMainTab('quick')">🔍 Tra cứu nhanh (Top kết quả giống nhất)</button>
+            <button id="tabBtnQuick" class="mode-tab active" onclick="switchMainTab('quick')">🔍 Tra cứu nhanh & Tổng hợp phương án</button>
             <button id="tabBtnLog" class="mode-tab" onclick="switchMainTab('log')">📋 Xem Nhật ký toàn bộ (<span id="totalBadgeCount">0</span>)</button>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1097,7 +1176,7 @@
         <div class="quick-search-hero">
           <div class="quick-search-grid">
             <div class="clearable-wrap">
-              <input type="text" id="quickSearchInput" class="input-box quick-input" placeholder="Nhập câu hỏi hoặc lỗi của User" oninput="handleQuickSearchInput()" />
+              <input type="text" id="quickSearchInput" class="input-box quick-input" placeholder="Dán câu hỏi hoặc mô tả lỗi của User (hiểu cả từ đồng nghĩa nghiệp vụ)..." oninput="handleQuickSearchInput()" />
               <button type="button" id="btnClearQuickSearch" class="clear-inside-btn" onclick="clearQuickSearchText()" title="Xóa nội dung tìm kiếm">✕</button>
             </div>
             <select id="quickModuleFilter" class="input-box" onchange="runQuickSearch()">
@@ -1109,6 +1188,7 @@
             <input type="text" id="quickAuthorFilter" class="input-box" list="authorSuggestionsList" placeholder="Tìm tên nhân viên..." oninput="runQuickSearch()" />
             <button class="btn btn-outline" onclick="clearQuickSearch()">Xóa lọc</button>
           </div>
+          <div id="synonymHintBar" class="synonym-tag-bar hidden"></div>
         </div>
 
         <div id="quickResultsContainer"></div>
@@ -1422,6 +1502,242 @@
     let unsubSellers = null;
     let unsubAllowedUsers = null;
     let unsubIssues = null;
+    let lastSynthesizedPlanText = "";
+
+    // ==========================================
+    // TỪ ĐIỂN ĐỒNG NGHĨA & THUẬT NGỮ NGHIỆP VỤ
+    // ==========================================
+    const STOP_WORDS = new Set([
+      "la", "va", "cua", "cho", "voi", "khi", "thi", "ma", "bi", "duoc", "khong",
+      "ko", "k", "co", "trong", "tren", "duoi", "den", "tu", "nay", "do", "nhu",
+      "nao", "gi", "sao", "tai", "vi", "de", "nhung", "cac", "mot", "nhieu",
+      "user", "khach", "hang", "kh", "hoi", "bao", "em", "anh", "chi", "ad", "admin"
+    ]);
+
+    const SYNONYM_GROUPS = [
+      ["don hang", "don", "order", "so", "po", "do"],
+      ["ket", "treo", "dung", "cham", "delay", "khong cap nhat", "khong nhay"],
+      ["dong bo", "sync", "day don", "ban don", "chuyen trang thai"],
+      ["huy", "cancel", "void", "xoa don", "huy don"],
+      ["tra hang", "hoan hang", "doi tra", "return", "rma", "hoan tien", "refund"],
+      ["ma giam gia", "voucher", "coupon", "khuyen mai", "km", "promo", "promotion", "chiet khau"],
+      ["hoa don", "hddt", "einvoice", "vat", "xuat hoa don", "mst", "ma so thue"],
+      ["ton kho", "kho", "wms", "inventory", "stock", "xuat kho", "nhap kho", "phieu xuat", "phieu nhap", "thieu ton", "am kho"],
+      ["thanh toan", "payment", "vnpay", "momo", "zalopay", "pos", "qr", "chuyen khoan", "cong thanh toan", "giao dich"],
+      ["van chuyen", "giao hang", "ship", "nha van chuyen", "nvc", "ghn", "ghtk", "viettel", "ahamove", "grab", "ma van don", "tracking"],
+      ["san pham", "sku", "sp", "item", "gia", "price", "bang gia", "barcode", "imei", "serial"],
+      ["dang nhap", "login", "tai khoan", "account", "phan quyen", "role", "quyen", "mat khau", "password", "sso"],
+      ["loi", "error", "bug", "fail", "that bai", "khong duoc", "khong the", "sai", "lech"]
+    ];
+
+    const SYNONYM_LOOKUP = new Map();
+    SYNONYM_GROUPS.forEach((group, idx) => {
+      group.forEach(term => {
+        SYNONYM_LOOKUP.set(term, idx);
+      });
+    });
+
+    function buildSemanticQueryProfile(rawQuery) {
+      const norm = normalizeText(rawQuery).replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
+      if (!norm) {
+        return { norm: "", coreWords: [], bigrams: [], expandedTerms: [], matchedGroups: [], wantsOutdated: false };
+      }
+
+      const wantsOutdated = norm.includes("rule cu") || norm.includes("cu");
+      const rawTokens = norm.split(" ").filter(Boolean);
+      const coreWords = Array.from(new Set(rawTokens.filter(w => w.length >= 2 && !STOP_WORDS.has(w))));
+      const effectiveWords = coreWords.length > 0 ? coreWords : rawTokens.filter(w => w.length >= 2);
+
+      const bigrams = [];
+      for (let i = 0; i < effectiveWords.length - 1; i++) {
+        bigrams.push(`${effectiveWords[i]} ${effectiveWords[i + 1]}`);
+      }
+
+      const matchedGroupIds = new Set();
+      effectiveWords.forEach(w => {
+        if (SYNONYM_LOOKUP.has(w)) matchedGroupIds.add(SYNONYM_LOOKUP.get(w));
+      });
+      bigrams.forEach(bg => {
+        if (SYNONYM_LOOKUP.has(bg)) matchedGroupIds.add(SYNONYM_LOOKUP.get(bg));
+      });
+
+      const expandedSet = new Set(effectiveWords);
+      const matchedGroups = [];
+      matchedGroupIds.forEach(gid => {
+        const grp = SYNONYM_GROUPS[gid];
+        matchedGroups.push(grp);
+        grp.forEach(syn => {
+          if (syn.length >= 2) expandedSet.add(syn);
+        });
+      });
+
+      return {
+        norm,
+        coreWords: effectiveWords,
+        bigrams,
+        expandedTerms: Array.from(expandedSet),
+        matchedGroups,
+        wantsOutdated
+      };
+    }
+
+    function scoreIssueAgainstProfile(item, profile) {
+      if (!profile.norm) return { score: 1, pct: 100 };
+
+      let score = 0;
+      const isOutdated = item.outdated === true || item.outdated === "true";
+
+      if (item._normSym.includes(profile.norm)) score += 22;
+      else if (item._normSol.includes(profile.norm)) score += 14;
+      else if (item._normAll.includes(profile.norm)) score += 9;
+
+      for (const bg of profile.bigrams) {
+        if (item._normSym.includes(bg)) score += 8;
+        else if (item._normSol.includes(bg)) score += 5;
+        else if (item._normMod.includes(bg)) score += 4;
+      }
+
+      let coreMatched = 0;
+      for (const w of profile.coreWords) {
+        let hit = false;
+        if (item._normSym.includes(w)) { score += 6; hit = true; }
+        if (item._normMod.includes(w)) { score += 4; hit = true; }
+        if (item._normSol.includes(w)) { score += 4; hit = true; }
+        if (item._normExtra.includes(w)) { score += 2; hit = true; }
+        if (hit) coreMatched++;
+      }
+
+      let synonymHits = 0;
+      for (const syn of profile.expandedTerms) {
+        if (profile.coreWords.includes(syn)) continue;
+        if (item._normSym.includes(syn)) { score += 3.5; synonymHits++; }
+        else if (item._normMod.includes(syn)) { score += 2.5; synonymHits++; }
+        else if (item._normSol.includes(syn)) { score += 2; synonymHits++; }
+      }
+
+      const totalEvidence = coreMatched + Math.min(2, synonymHits);
+      const minRequired = profile.coreWords.length <= 1 ? 1 : Math.ceil(profile.coreWords.length * 0.45);
+      if (score <= 0 || totalEvidence < minRequired) {
+        return { score: 0, pct: 0 };
+      }
+
+      if (!profile.wantsOutdated) {
+        if (!isOutdated) score *= 1.18;
+        else score *= 0.72;
+      }
+
+      const baseScale = Math.max(18, profile.coreWords.length * 9 + 14);
+      const pct = Math.min(99, Math.max(42, Math.round((score / baseScale) * 100)));
+      return { score, pct };
+    }
+
+    function cleanSnippet(str, maxLen = 260) {
+      const s = String(str || "").replace(/~~/g, "").replace(/\s+/g, " ").trim();
+      if (!s) return "";
+      return s.length > maxLen ? s.slice(0, maxLen).trim() + "..." : s;
+    }
+
+    function synthesizeActionPlan(rawQuery, topScored) {
+      if (!topScored || topScored.length === 0) return null;
+
+      const activeCases = topScored.filter(x => !(x.item.outdated === true || x.item.outdated === "true"));
+      const outdatedCases = topScored.filter(x => (x.item.outdated === true || x.item.outdated === "true"));
+      const sourcePool = activeCases.length > 0 ? activeCases : topScored;
+      const primary = sourcePool[0].item;
+
+      const systems = Array.from(new Set(
+        sourcePool.slice(0, 4).map(x => {
+          const trail = [x.item.module, x.item.mainMenu, x.item.subMenu].filter(Boolean).join(" › ");
+          return trail ? `[${x.item.seller || "CHUNG"}] ${trail}` : "";
+        }).filter(Boolean)
+      ));
+
+      const causeLines = [];
+      const seenCause = new Set();
+      sourcePool.slice(0, 3).forEach(({ item }) => {
+        const c = cleanSnippet(item.cause, 220);
+        const r = cleanSnippet(item.rule, 220);
+        if (c && !seenCause.has(c.toLowerCase())) {
+          seenCause.add(c.toLowerCase());
+          causeLines.push(`• Nguyên nhân: ${c}`);
+        }
+        if (r && !seenCause.has(r.toLowerCase())) {
+          seenCause.add(r.toLowerCase());
+          causeLines.push(`• Rule áp dụng: ${r}`);
+        }
+      });
+
+      const checkLines = [];
+      const seenCheck = new Set();
+      sourcePool.slice(0, 3).forEach(({ item }) => {
+        const g = cleanSnippet(item.checkGuide, 260);
+        if (g && !seenCheck.has(g.toLowerCase())) {
+          seenCheck.add(g.toLowerCase());
+          checkLines.push(`• ${g}`);
+        }
+      });
+
+      const actionLines = [];
+      const seenAction = new Set();
+      sourcePool.slice(0, 3).forEach(({ item }, idx) => {
+        const sol = cleanSnippet(item.solution, 280);
+        if (sol && !seenAction.has(sol.toLowerCase())) {
+          seenAction.add(sol.toLowerCase());
+          actionLines.push(`${idx === 0 ? "👉 Ưu tiên:" : "• Phương án bổ sung:"} ${sol}`);
+        }
+      });
+      if (primary.rootCause) {
+        actionLines.push(`• Hướng xử lý triệt để: ${cleanSnippet(primary.rootCause, 200)}`);
+      }
+      if (primary.contact) {
+        actionLines.push(`• Đầu mối phối hợp nếu cần: ${primary.contact}`);
+      }
+
+      const systemText = systems.length > 0
+        ? systems.join("\n")
+        : "Chưa gắn phân hệ cụ thể — đối chiếu theo danh sách case bên dưới.";
+      const causeText = causeLines.length > 0
+        ? causeLines.join("\n")
+        : `Tình huống gần nhất với case: "${cleanSnippet(primary.symptom, 160)}"`;
+      const checkText = checkLines.length > 0
+        ? checkLines.join("\n")
+        : "• Đối chiếu trực tiếp trạng thái chứng từ/đơn hàng trên trang quản trị ERP theo case #1 bên dưới.";
+      const actionText = actionLines.length > 0
+        ? actionLines.join("\n")
+        : "• Bấm mở chi tiết case #1 bên dưới để xem đầy đủ 9 mục xử lý và ảnh minh họa.";
+
+      const warnText = outdatedCases.length > 0
+        ? (activeCases.length > 0
+            ? `⚠️ Lưu ý: Có ${outdatedCases.length} case liên quan đã chuyển sang "Rule cũ" (đã tự động hạ ưu tiên để tránh áp dụng nhầm).`
+            : `⚠️ Cảnh báo: Các case khớp nhất hiện đều đang gắn nhãn "Rule cũ" — cần kiểm tra lại với đầu mối trước khi áp dụng!`)
+        : "";
+
+      lastSynthesizedPlanText = [
+        `PHƯƠNG ÁN XỬ LÝ GỢI Ý (Tổng hợp từ ${sourcePool.slice(0, 3).length} case sát nhất)`,
+        rawQuery ? `Câu hỏi/Lỗi: ${rawQuery}` : "",
+        `1. Hệ thống / Phân hệ:\n${systemText}`,
+        `2. Nguyên nhân & Rule:\n${causeText}`,
+        `3. Các bước Check lỗi:\n${checkText}`,
+        `4. Hướng xử lý đề xuất:\n${actionText}`,
+        warnText
+      ].filter(Boolean).join("\n\n");
+
+      return {
+        primary,
+        usedCount: Math.min(3, sourcePool.length),
+        systemText,
+        causeText,
+        checkText,
+        actionText,
+        warnText
+      };
+    }
+
+    window.copySynthesizedPlan = () => {
+      if (!lastSynthesizedPlanText) return;
+      navigator.clipboard.writeText(lastSynthesizedPlanText);
+      showToast("✅ Đã copy phương án xử lý tổng hợp!");
+    };
 
     const EYE_OPEN_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
     const EYE_OFF_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
@@ -1691,15 +2007,19 @@
       return String(val).trim();
     }
 
-    function renderFormattedText(text, highlightQuery = "") {
+    function renderFormattedText(text, highlightQuery = "", extraTerms = []) {
       let safe = escapeHtml(text || "");
       safe = safe.replace(/~~([^~]+)~~/g, '<del class="strike-text">$1</del>');
-      if (highlightQuery) {
-        const words = highlightQuery.trim().split(/\s+/).filter(w => w.length >= 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-        if (words.length) {
-          const regex = new RegExp(`(${words.join("|")})(?![^<]*>)`, "gi");
-          safe = safe.replace(regex, "<mark>$1</mark>");
-        }
+      const rawWords = highlightQuery
+        ? highlightQuery.trim().split(/\s+/).filter(w => w.length >= 2)
+        : [];
+      const allHighlightTerms = Array.from(new Set([...rawWords, ...extraTerms.filter(t => t.length >= 2)]))
+        .slice(0, 18)
+        .map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+      if (allHighlightTerms.length) {
+        const regex = new RegExp(`(${allHighlightTerms.join("|")})(?![^<]*>)`, "gi");
+        safe = safe.replace(regex, "<mark>$1</mark>");
       }
       return safe;
     }
@@ -2342,7 +2662,7 @@
     };
 
     // ==========================================
-    // TAB 1: TRA CỨU NHANH
+    // TAB 1: TRA CỨU NHANH & TỔNG HỢP PHƯƠNG ÁN
     // ==========================================
     function syncClearButtonVisibility(inputId, btnId) {
       const input = document.getElementById(inputId);
@@ -2382,8 +2702,10 @@
     window.runQuickSearch = () => {
       syncClearButtonVisibility("quickSearchInput", "btnClearQuickSearch");
       const container = document.getElementById("quickResultsContainer");
+      const synonymBar = document.getElementById("synonymHintBar");
 
       if (isGuestUser()) {
+        if (synonymBar) synonymBar.classList.add("hidden");
         container.innerHTML = `
           <div class="empty-search-state">
             <div style="font-size:32px; margin-bottom:8px;">🔒</div>
@@ -2401,7 +2723,24 @@
       const menuFilter = document.getElementById("quickMainMenuFilter").value;
       const authorFilterNorm = normalizeText(document.getElementById("quickAuthorFilter").value.trim());
 
+      const profile = buildSemanticQueryProfile(rawQuery);
+
+      if (synonymBar) {
+        if (profile.matchedGroups.length > 0) {
+          const chips = profile.matchedGroups
+            .slice(0, 3)
+            .map(grp => `<span class="synonym-chip">${escapeHtml(grp.slice(0, 5).join(" / "))}</span>`)
+            .join("");
+          synonymBar.innerHTML = `<span>🧠 Đang mở rộng ngữ nghĩa nghiệp vụ:</span> ${chips}`;
+          synonymBar.classList.remove("hidden");
+        } else {
+          synonymBar.classList.add("hidden");
+          synonymBar.innerHTML = "";
+        }
+      }
+
       if (!rawQuery && !modFilter && !menuFilter && !authorFilterNorm) {
+        lastSynthesizedPlanText = "";
         const modCounts = {};
         allIssues.forEach(item => {
           if (selectedSeller === "ALL" || (item.seller || "CHUNG") === selectedSeller) {
@@ -2420,18 +2759,14 @@
           <div class="empty-search-state">
             <div style="font-size:32px; margin-bottom:8px;">🔎</div>
             <div style="font-size:15px; font-weight:600; color:var(--text-strong); margin-bottom:4px;">
-              Nhập vấn đề của User để tìm nhanh Top 20 case giống nhất
+              Dán câu hỏi hoặc mô tả lỗi của User để tự động tổng hợp phương án & gợi ý Top 20 case
             </div>
-            <div>Chế độ tra cứu nhanh không tải toàn bộ danh sách để đảm bảo tốc độ phản hồi tức thì.</div>
+            <div>Hỗ trợ hiểu từ đồng nghĩa nghiệp vụ (kẹt đơn, mã giảm giá, hóa đơn, tồn kho, hoàn hàng...) và tự động ưu tiên Rule đang áp dụng.</div>
             ${pillsHtml ? `<div style="margin-top:18px; font-size:12px; font-weight:600; text-transform:uppercase;">Hoặc lọc nhanh theo hệ thống phổ biến:</div><div class="module-suggestions">${pillsHtml}</div>` : ""}
           </div>
         `;
         return;
       }
-
-      const normQuery = normalizeText(rawQuery);
-      const words = normQuery.split(/\s+/).filter(w => w.length >= 2);
-      const maxPossibleScore = normQuery ? (12 + words.length * 6) : 1;
 
       const scored = [];
       for (const item of allIssues) {
@@ -2441,28 +2776,14 @@
         if (menuFilter && item.mainMenu.trim() !== menuFilter) continue;
         if (authorFilterNorm && !item._normAuthor.includes(authorFilterNorm)) continue;
 
-        if (!normQuery) {
-          scored.push({ item, score: 1, pct: 100 });
+        if (!profile.norm) {
+          const isOld = item.outdated === true || item.outdated === "true";
+          scored.push({ item, score: isOld ? 0.8 : 1.2, pct: 100 });
           continue;
         }
 
-        let score = 0;
-        if (item._normSym.includes(normQuery)) score += 12;
-        else if (item._normSol.includes(normQuery)) score += 7;
-        else if (item._normAll.includes(normQuery)) score += 4;
-
-        let matchedWords = 0;
-        for (const w of words) {
-          let wordMatched = false;
-          if (item._normSym.includes(w)) { score += 5; wordMatched = true; }
-          if (item._normMod.includes(w)) { score += 3; wordMatched = true; }
-          if (item._normSol.includes(w)) { score += 3; wordMatched = true; }
-          if (item._normExtra.includes(w)) { score += 1; wordMatched = true; }
-          if (wordMatched) matchedWords++;
-        }
-
-        if (score > 0 && (words.length <= 1 || matchedWords >= Math.ceil(words.length * 0.5))) {
-          const pct = Math.min(99, Math.max(40, Math.round((score / maxPossibleScore) * 100)));
+        const { score, pct } = scoreIssueAgainstProfile(item, profile);
+        if (score > 0) {
           scored.push({ item, score, pct });
         }
       }
@@ -2471,9 +2792,45 @@
       const topResults = scored.slice(0, 20);
 
       if (topResults.length === 0) {
-        container.innerHTML = `<div class="empty-search-state">Không tìm thấy case nào khớp với điều kiện hiện tại. Thử rút gọn từ khóa hoặc chuyển sang <b>🌐 Tất cả Seller</b>.</div>`;
+        lastSynthesizedPlanText = "";
+        container.innerHTML = `<div class="empty-search-state">Không tìm thấy case nào khớp với ngữ cảnh hiện tại. Thử rút gọn bớt câu hỏi hoặc chuyển sang <b>🌐 Tất cả Seller</b>.</div>`;
         return;
       }
+
+      const plan = rawQuery ? synthesizeActionPlan(rawQuery, topResults) : null;
+      const synthesisHtml = plan ? `
+        <div class="synthesis-box">
+          <div class="synthesis-header">
+            <div class="synthesis-title">
+              <span>💡 Phương án xử lý gợi ý</span>
+              <span class="match-badge">Tổng hợp từ ${plan.usedCount} case sát nhất</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="openDetailModal('${plan.primary.id}')">🔍 Mở case #1 chi tiết</button>
+              <button class="btn btn-primary btn-sm" onclick="copySynthesizedPlan()">📋 Copy phương án tổng hợp</button>
+            </div>
+          </div>
+          <div class="synthesis-grid">
+            <div class="synthesis-step">
+              <div class="synthesis-step-label">1. Hệ thống / Phân hệ liên quan</div>
+              <div class="synthesis-step-text">${escapeHtml(plan.systemText)}</div>
+            </div>
+            <div class="synthesis-step">
+              <div class="synthesis-step-label">2. Nguyên nhân & Rule áp dụng</div>
+              <div class="synthesis-step-text">${escapeHtml(plan.causeText)}</div>
+            </div>
+            <div class="synthesis-step">
+              <div class="synthesis-step-label">3. Các bước Check lỗi đề xuất</div>
+              <div class="synthesis-step-text">${escapeHtml(plan.checkText)}</div>
+            </div>
+            <div class="synthesis-step">
+              <div class="synthesis-step-label">4. Hướng xử lý hiện tại & Lưu ý</div>
+              <div class="synthesis-step-text">${escapeHtml(plan.actionText)}</div>
+            </div>
+          </div>
+          ${plan.warnText ? `<div class="synthesis-warn">${escapeHtml(plan.warnText)}</div>` : ""}
+        </div>
+      ` : "";
 
       const canEdit = canEditCases();
       const cardsHtml = topResults.map(({ item, pct }) => {
@@ -2490,7 +2847,7 @@
                 ${item.module ? `<span style="font-weight:700; color:var(--primary);">${escapeHtml(item.module)}</span>` : ""}
                 ${menuTrail ? `<span class="menu-badge">📂 ${escapeHtml(menuTrail)}</span>` : ""}
                 ${item.date ? `<span class="author-badge">📅 ${escapeHtml(item.date)}</span>` : ""}
-                ${normQuery ? `<span class="match-badge">Độ khớp ~${pct}%</span>` : ""}
+                ${rawQuery ? `<span class="match-badge">Độ khớp ~${pct}%</span>` : ""}
                 ${isOutdated ? `<span class="badge-old">⚠️ Rule cũ</span>` : ""}
                 ${item.author ? `<span class="author-badge">👤 ${escapeHtml(item.author)}</span>` : ""}
                 ${imgCount > 0 ? `<span class="img-count-badge">🖼️ ${imgCount} ảnh</span>` : ""}
@@ -2502,15 +2859,16 @@
                 ${canEdit ? `<button class="btn btn-outline btn-sm" onclick="openEditModal('${item.id}')">✏️ Chỉnh sửa</button>` : ""}
               </div>
             </div>
-            <div class="result-card-title">${renderFormattedText(item.symptom || "-", rawQuery)}</div>
-            <div class="result-card-body">${renderFormattedText(previewBody, rawQuery)}</div>
+            <div class="result-card-title">${renderFormattedText(item.symptom || "-", rawQuery, profile.expandedTerms)}</div>
+            <div class="result-card-body">${renderFormattedText(previewBody, rawQuery, profile.expandedTerms)}</div>
           </div>
         `;
       }).join("");
 
       container.innerHTML = `
+        ${synthesisHtml}
         <div style="margin-bottom:8px; font-size:12.5px; color:var(--muted);">
-          Tìm thấy <b>${scored.length}</b> kết quả liên quan — đang hiển thị <b>Top ${topResults.length}</b> kết quả sát nhất:
+          Tìm thấy <b>${scored.length}</b> case liên quan trong nhật ký — đang hiển thị <b>Top ${topResults.length}</b> case sát nhất:
         </div>
         <div class="result-cards">${cardsHtml}</div>
       `;
